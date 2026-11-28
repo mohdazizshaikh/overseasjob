@@ -40,6 +40,8 @@ final class Launch
         $manifestPath=$root.'/RELEASE_MANIFEST.json';
         $manifest=self::jsonFile($manifestPath,100_000);
         $modules=self::jsonFile($root.'/module_status.json',300_000);
+        if(($manifest['mass_completion_lineage_unreconciled']??false)===true)
+            $blockers[]='Recovered application lineage and canonical v1.5 acceptance remain unreconciled';
         if(($manifest['source_of_truth']??null)!==self::CANONICAL_VERSION
             ||($modules['spec_version']??null)!==self::CANONICAL_VERSION)
             $blockers[]='Latest v1.4.1 source-of-truth and module ledger not reconciled';

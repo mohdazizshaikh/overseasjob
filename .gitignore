@@ -30,3 +30,5 @@
 # Private legal/operational attestations must never be committed.
 /storage/release_authorization.json
 /storage/provider_rights/
+
+/storage/encrypted-backups/
