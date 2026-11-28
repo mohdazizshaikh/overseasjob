@@ -47,3 +47,5 @@ Keep `.env`, credentials, backups and country source research OUTSIDE `public_ht
 ## Nondeveloper founder evidence
 
 Agent must give: **the actual authorised test URL if one exists**, Hostinger plan limits, redacted on-host preflight evidence, provider sync logs only after verified source rights, real sample jobs and apply targets when they exist, browser/security tests, protected-path checks, **original live-site and DB recovery evidence**, cost impact (`₹0 additional recurring` target), launch blockers and a tested rollback plan. The founder has not approved a separate paid staging purchase. There is no confirmed preview URL, verified backup restore or public deployment in this package.
+
+**Mass Completion backup update:** CLI defaults to encrypted private file generations, not a host/database backup. See `docs/LOCAL_ENCRYPTED_FILE_BACKUPS.md` for external key provisioning, explicit legacy rehearsal mode and independent original site/MySQL/offsite restore requirements. No key is included in the preview bundle.

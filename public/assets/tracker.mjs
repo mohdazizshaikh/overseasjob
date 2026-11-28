@@ -4,7 +4,7 @@ export const STATUSES = ['saved','applied','interview','offer','rejected','close
 export const MAX_RECORDS = 1000;
 export const MAX_IMPORT_BYTES = 1024 * 1024;
 export const CSV_FIELDS = ['id','company','role','url','work_location','status','applied_at','followup_date','notes','created_at','updated_at'];
-function limited(value,max){ if(value==null)return ''; if(typeof value!=='string')throw Error('Invalid field type');return value.trim().slice(0,max); }
+function limited(value,max){ if(value==null)return ''; if(typeof value!=='string')throw Error('Invalid field type');const v=value.trim();if(v.length>max)throw Error('Field length limit exceeded');return v; }
 export function safeExternalUrl(value){
  const text=limited(value,2048);if(!text)return '';
  try{const u=new URL(text); if(u.protocol!=='https:' || u.username || u.password || u.port || u.hostname==='localhost' || u.hostname.endsWith('.local') || /^\d+\.\d+\.\d+\.\d+$/.test(u.hostname) || u.hostname.includes(':'))throw Error();return text;}
@@ -16,8 +16,8 @@ function dateOnly(v){
  return text;
 }
 function timestamp(value){
- if(typeof value!=='string' || !/^\d{4}-\d{2}-\d{2}T/.test(value) || !Number.isFinite(Date.parse(value)))throw Error('Invalid record timestamp');
- return new Date(value).toISOString();
+ if(typeof value!=='string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value) || !Number.isFinite(Date.parse(value)))throw Error('Invalid UTC record timestamp');
+ const iso=new Date(value).toISOString();if(iso.slice(0,19)!==value.slice(0,19))throw Error('Invalid record timestamp');return iso;
 }
 export function normaliseRecord(raw,{now=new Date().toISOString(),id=''}={}){
  if(!raw || typeof raw!=='object' || Array.isArray(raw))throw Error('Invalid record');
@@ -47,8 +47,9 @@ export function writeTracker(records,store=globalThis.localStorage){
 export function importTrackerJSON(raw,{isStored=false}={}){
  if(typeof raw!=='string'||new TextEncoder().encode(raw).length>MAX_IMPORT_BYTES)throw Error('Import must be under 1 MiB');
  let document;try{document=JSON.parse(raw);}catch{throw Error('Invalid JSON');}
- if(!document||document.schema_version!==1||!Array.isArray(document.records)||document.records.length>MAX_RECORDS)throw Error('Unsupported tracker format');
+ if(!document||Object.keys(document).some(k=>!['schema_version','records'].includes(k))||document.schema_version!==1||!Array.isArray(document.records)||document.records.length>MAX_RECORDS)throw Error('Unsupported tracker format');
  const seen=new Set();return document.records.map(r=>{
+  if(!r||!r.id||!r.created_at||!r.updated_at||!r.status||Object.keys(r).some(k=>!CSV_FIELDS.includes(k)))throw Error('Unknown tracker field');
   const x=normaliseRecord(r);if(seen.has(x.id))throw Error('Duplicate IDs found');seen.add(x.id);return x;
  });
 }
@@ -87,7 +88,21 @@ export function followupIcs(record){
  return lines.join('\r\n');
 }
 export function saveFromJob({jobId,title,company,url},store=globalThis.localStorage){
- const items=readTracker(store);const existing=items.find(x=>x.id===jobId);if(existing)return items;
+ const snapshot=loadTrackerSnapshot(store);const items=snapshot.records;const existing=items.find(x=>x.id===jobId);if(existing)return items;
  const now=new Date().toISOString();items.push(normaliseRecord({id:jobId,role:title,company:company||'Company not disclosed',url,status:'saved',notes:'Saved manually from OverseasJob.in',created_at:now,updated_at:now}));
- writeTracker(items,store);return items;
+ commitTrackerSnapshot(items,snapshot.raw,store);return items;
+}
+
+// Compare the exact on-device snapshot before changing it. This is an optimistic
+// stale-tab guard, not an atomic cross-process lock. Never silently overwrite corruption.
+export function loadTrackerSnapshot(store=globalThis.localStorage){
+ const raw=store.getItem(TRACKER_KEY);return {raw,records:raw===null?[]:importTrackerJSON(raw,{isStored:true})};
+}
+export function commitTrackerSnapshot(records,expected,store=globalThis.localStorage){
+ if(store.getItem(TRACKER_KEY)!==expected)throw Error('Tracker changed in another tab. Reload before saving.');
+ const cleaned=writeTracker(records,store);return {raw:store.getItem(TRACKER_KEY),records:cleaned};
+}
+export function deleteTrackerSnapshot(expected,store=globalThis.localStorage){
+ if(store.getItem(TRACKER_KEY)!==expected)throw Error('Tracker changed in another tab. Reload before deleting.');
+ store.removeItem(TRACKER_KEY);if(store.getItem(TRACKER_KEY)!==null)throw Error('Local tracker deletion failed');
 }

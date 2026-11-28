@@ -30,7 +30,7 @@ export function normaliseJobView(job){
  if(!job||typeof job!=='object'||Array.isArray(job)||!ID.test(job.id)||typeof job.title!=='string'||job.title.length>180)throw new Error('Invalid radar listing');
  if(!VERSION.test(job.version||'')||!['allowed','not_allowed','unknown'].includes(job.eligibility)||!['remote','hybrid','onsite'].includes(job.workMode))throw new Error('Invalid radar evidence');
  if(!/^\/jobs\/(jobicy|himalayas)\/[A-Za-z0-9._%-]+\/view$/.test(job.url||''))throw new Error('Invalid local job path');
- return {id:job.id,title:job.title,eligibility:job.eligibility,workMode:job.workMode,url:job.url,version:job.version};
+ return {id:job.id,title:job.title,company:text(job.company,180),workCountry:typeof job.workCountry==='string'&&/^[A-Z]{2}$/.test(job.workCountry)?job.workCountry:null,eligibility:job.eligibility,workMode:job.workMode,url:job.url,version:job.version};
 }
 export function findRadarMatches(jobs,rawProfile){
  const profile=normaliseProfile(rawProfile);
@@ -39,9 +39,9 @@ export function findRadarMatches(jobs,rawProfile){
  return jobs.map(normaliseJobView).filter(j=>{
    if(profile.workPath==='remote_from_india' && (j.eligibility!=='allowed'||j.workMode!=='remote'))return false;
    if(profile.workPath==='remote_other'&&(j.workMode!=='remote'||j.eligibility==='allowed'))return false;
-   if(profile.workPath==='onsite_abroad'&&j.workMode!=='onsite')return false;
+   if(profile.workPath==='onsite_abroad'&&(j.workMode!=='onsite'||!j.workCountry||j.workCountry==='IN'))return false;
    return !needle||j.title.toLocaleLowerCase('en').includes(needle);
- }).map(j=>({...j,change:!profile.seen.includes(j.id)?'new_to_you':!profile.seenVersions[j.id]?'previously_seen':profile.seenVersions[j.id]!==j.version?'details_changed':'unchanged'}));
+ }).map(j=>({...j,matchReason:(profile.workPath==='remote_from_india'?'Remote, India eligibility confirmed by source':profile.workPath==='remote_other'?'Remote, India eligibility unknown or restricted':'On-site in '+j.workCountry+'; visa eligibility unknown')+(needle?' · target role text matched':''),change:!profile.seen.includes(j.id)?'new_to_you':!profile.seenVersions[j.id]?'previously_seen':profile.seenVersions[j.id]!==j.version?'details_changed':'unchanged'}));
 }
 export function markRadarViewed(rawProfile,view){
  const p=normaliseProfile(rawProfile);
@@ -51,4 +51,19 @@ export function markRadarViewed(rawProfile,view){
  const ids=unique([...p.seen,...view.map(j=>j.id)].slice(-2000),2000);
  const keep=Object.fromEntries(ids.filter(id=>typeof versions[id]==='string').map(id=>[id,versions[id]]));
  return normaliseProfile({...p,seen:ids,seenVersions:keep});
+}
+
+// Resolve only current safe projections. Never reconstruct a source/apply URL from a saved ID.
+export function resolveSavedJobs(jobs,rawProfile){
+ const p=normaliseProfile(rawProfile);
+ if(!Array.isArray(jobs)||jobs.length>2000)throw Error('Catalogue unavailable');
+ const map=new Map();for(const raw of jobs){const j=normaliseJobView(raw);if(map.has(j.id))throw Error('Duplicate catalogue identity');map.set(j.id,j);}
+ return p.saved.map(id=>({id,job:map.get(id)??null}));
+}
+export function toggleSaved(rawProfile,id){
+ if(typeof id!=='string'||!ID.test(id))throw Error('Invalid saved reference');
+ const p=normaliseProfile(rawProfile);
+ if(p.saved.includes(id))p.saved=p.saved.filter(x=>x!==id);
+ else{if(p.saved.length>=2000)throw Error('Saved job limit reached');p.saved.push(id);}
+ return normaliseProfile(p);
 }

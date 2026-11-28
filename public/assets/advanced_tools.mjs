@@ -26,10 +26,10 @@ export function safeHttps(url){
 export function interviewQuestions(bank,role){
   if(!isObject(bank)||!Array.isArray(bank.questions))throw new Error('Interview question bank unavailable');
   if(!roles.includes(role))throw new Error('Unknown interview role');
-  const matches=bank.questions.filter(q=>q.role===role);
+  const matches=bank.questions.filter(q=>q?.role===role);
   const ids=new Set();
   for(const q of matches){
-    if(!isObject(q)||!/^[-a-z0-9]{3,35}$/.test(String(q.id))||ids.has(q.id)||!bounded(q.prompt,800)||!bounded(q.objective,300)||!Array.isArray(q.rubric)||q.rubric.length<2||q.rubric.length>6||q.rubric.some(x=>!bounded(x,300)))throw new Error('Invalid or duplicate question-bank entry');
+    if(!isObject(q)||!/^[-a-z0-9]{3,35}$/.test(String(q.id))||ids.has(q.id)||!bounded(q.prompt,800)||!bounded(q.objective,300)||!bounded(q.sample_structure,800)||!bounded(q.source,300)||!Array.isArray(q.rubric)||q.rubric.length<2||q.rubric.length>6||q.rubric.some(x=>!bounded(x,300)))throw new Error('Invalid or duplicate question-bank entry');
     ids.add(q.id);
   }
   if(matches.length<3)throw new Error('Interview bank incomplete');
@@ -54,9 +54,31 @@ export function reviewNeeded(profile,today=new Date().toISOString().slice(0,10))
   if(!profile||!/^\d{4}-\d{2}-\d{2}$/.test(profile.review_by))throw new Error('Invalid review schedule');
   return today>profile.review_by;
 }
-export function checklistStorageKey(country){
+
+export function checklistItems(data,country,today=new Date().toISOString().slice(0,10)){
+  parseChecklist(data);
+  const profile=data.country_profiles[country];
+  if(!profile)throw Error('Unknown country');
+  return data.items.map(i=>{
+    const ids=i.reference_indices?.[country]??[];
+    if(!Array.isArray(ids)||ids.some(x=>!Number.isInteger(x)||x<0||x>=profile.official_resources.length))throw Error('Invalid checklist reference');
+    const references=ids.map(x=>({title:profile.official_resources[x].title,url:safeHttps(profile.official_resources[x].url)}));
+    return {id:i.id,title:i.label,category:i.category,is_generic:true,source_url:references[0]?.url??null,references,reviewed_at:references.length?profile.research_date:null,expiry_review_at:references.length?profile.review_by:null,needs_rechecking:references.length>0&&reviewNeeded(profile,today)};
+  });
+}
+export const CHECKLIST_PATHS=['undecided','employment','job_search','intra_company','other'];
+export function checklistStorageKey(country,path='undecided'){
   if(!['UAE','Germany'].includes(country))throw new Error('Unknown checklist country');
-  return 'overseasjob_country_checklist_v1_'+country;
+  if(!CHECKLIST_PATHS.includes(path))throw Error('Unknown intended work path');
+  // The previous country-only key remains the undecided plan; never copy ticks
+  // to a specific route without the user's deliberate input.
+  return path==='undecided'?'overseasjob_country_checklist_v1_'+country:'overseasjob_country_checklist_v2_'+country+'_'+path;
+}
+export function cleanPathProgress(raw,data,country,path){
+  checklistStorageKey(country,path);
+  if(raw?.schema_version===1&&path==='undecided')return {...cleanProgress(raw,data,country),schema_version:2,path};
+  if(raw?.schema_version!==2||raw.path!==path)throw Error('Backup belongs to a different work path or schema');
+  return {...cleanProgress({...raw,schema_version:1},data,country),schema_version:2,path};
 }
 export function cleanProgress(raw,data,country){
   parseChecklist(data);
@@ -94,4 +116,16 @@ export function roadmapPlan(data,track,hoursPerWeek,notes={}){
     return {day:m.day,title:bounded(m.title,120),practice:m.practice.map(x=>bounded(x,400)),deliverable:m.deliverable,estimatedHours:hours*4,customNote};
   });
   return {schema_version:1,role:track,roleName:template.name,hoursPerWeek:hours,planningAssumption:'Each of the three stages is modelled as four weeks for scheduling; 30/60/90-day names are approximate milestones.',prerequisites:template.prerequisites,resources:template.resources.map(r=>({title:bounded(r.title,160),url:safeHttps(r.url)})),milestones,disclaimer:'Personal practice plan only. Not a job, degree or certificate guarantee.'};
+}
+
+// A portable plan restores only user choices, never trusts imported learning claims.
+export function restoreRoadmap(data,raw){
+  if(!isObject(raw)||raw.schema_version!==1||!tracks.includes(raw.role)||!Number.isInteger(raw.hoursPerWeek)||!Array.isArray(raw.milestones)||raw.milestones.length!==3)throw Error('Invalid roadmap backup');
+  const notes={};
+  for(let i=0;i<3;i++){
+    const m=raw.milestones[i],day=[30,60,90][i];
+    if(!isObject(m)||m.day!==day||typeof m.customNote!=='string')throw Error('Invalid roadmap milestone backup');
+    notes[day]=bounded(m.customNote,600);
+  }
+  return roadmapPlan(data,raw.role,raw.hoursPerWeek,notes);
 }

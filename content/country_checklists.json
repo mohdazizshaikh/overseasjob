@@ -55,13 +55,30 @@
       "id": "job-offer",
       "category": "Offer evaluation",
       "label": "Verify the employer website and application destination independently",
-      "generic": true
+      "generic": true,
+      "reference_indices": {
+        "UAE": [
+          1,
+          0
+        ],
+        "Germany": [
+          0
+        ]
+      }
     },
     {
       "id": "contract",
       "category": "Offer evaluation",
       "label": "Review written salary, work location, hours and employer responsibilities",
-      "generic": true
+      "generic": true,
+      "reference_indices": {
+        "UAE": [
+          0
+        ],
+        "Germany": [
+          0
+        ]
+      }
     },
     {
       "id": "budget",
@@ -73,25 +90,57 @@
       "id": "permit",
       "category": "Official requirements to check",
       "label": "Look up the correct work/visa/permit route using the official links for your situation",
-      "generic": true
+      "generic": true,
+      "reference_indices": {
+        "UAE": [
+          0
+        ],
+        "Germany": [
+          1
+        ]
+      }
     },
     {
       "id": "recognition",
       "category": "Official requirements to check",
       "label": "Ask the relevant authority whether credential recognition or language proof applies",
-      "generic": true
+      "generic": true,
+      "reference_indices": {
+        "UAE": [
+          0
+        ],
+        "Germany": [
+          1
+        ]
+      }
     },
     {
       "id": "translation",
       "category": "Official requirements to check",
       "label": "Verify whether translations or authentication are needed for your specific case",
-      "generic": true
+      "generic": true,
+      "reference_indices": {
+        "UAE": [
+          0
+        ],
+        "Germany": [
+          1
+        ]
+      }
     },
     {
       "id": "insurance",
       "category": "Official requirements to check",
       "label": "Check insurance or other entry requirements on the official authority website",
-      "generic": true
+      "generic": true,
+      "reference_indices": {
+        "UAE": [
+          0
+        ],
+        "Germany": [
+          1
+        ]
+      }
     }
   ],
   "disclaimer": "This is a generic personal planning checklist, NOT a list of mandatory visa documents or an eligibility decision. Requirements vary by nationality, work type and permit route; check the linked authorities for current rules. Do not upload passports or personal documents."

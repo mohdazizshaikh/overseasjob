@@ -74,7 +74,7 @@ try {
     proofCheck('Public job/radar controller enforces source-rights gate before reading cache',
         str_contains($publicController,'SourcePermissionGate::publicDisplayAllowed')
         &&strpos($publicController,'SourcePermissionGate::publicDisplayAllowed')
-          <strpos($publicController,'Jobs::listPublic($root'));
+          <strpos($publicController,'Catalogue::fromCache($root'));
     $old=$policy;$old['checked_at']='2026-09-01';
     proofCheck('Expired source-policy review date blocks requests',!$decision($old,$flags)['ready']);
     $future=$policy;$future['checked_at']='2026-11-24';
