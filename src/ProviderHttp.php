@@ -1,5 +1,9 @@
 <?php
 declare(strict_types=1);
+final class ProviderRetryLater extends RuntimeException
+{
+    public function __construct(public readonly int $retryAt){parent::__construct('Provider temporarily unavailable; retry deferred');}
+}
 /** Bounded, source-host-only HTTP client. No redirects, arbitrary hosts or unbounded retries. */
 final class ProviderHttp
 {
@@ -46,6 +50,16 @@ final class ProviderHttp
             $backoff=max($backoff,$wait);
         }
         return ($spent+$backoff<=self::RETRY_BUDGET_SECONDS)?$backoff:null;
+    }
+
+    /** Preserve a provider cooldown even when it exceeds the in-process retry budget. */
+    public static function retryAt(int $status,array $headers,int $now):int {
+        if(!in_array($status,[429,500,502,503,504],true))return $now+3600;
+        foreach($headers as $header)if(is_string($header)&&preg_match('/^Retry-After:\s*(.*?)\s*$/i',$header,$m)){
+            if(preg_match('/^[0-9]{1,9}$/D',$m[1]))return $now+max(3600,(int)$m[1]);
+            $until=strtotime($m[1]);return $until===false?$now+86400:max($now+3600,$until);
+        }
+        return $now+3600;
     }
 
     private static function liveTransport(string $url,int $maxBytes):array
@@ -99,7 +113,7 @@ final class ProviderHttp
             $status=$r['status'];
             if(in_array($status,[200,404,410],true))return $r;
             $delay=self::retryDelay($status,$r['headers'],$attempt,$spent);
-            if($delay===null)throw new RuntimeException('Provider temporarily unavailable (HTTP '.$status.'); healthy cache preserved');
+            if($delay===null)throw new ProviderRetryLater(self::retryAt($status,$r['headers'],time()));
             $sleeper($delay);$spent+=$delay;
         }
         throw new RuntimeException('Provider retries exhausted');

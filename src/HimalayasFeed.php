@@ -18,15 +18,16 @@ final class HimalayasFeed
         return self::BASE.'/jobs/api?limit=20'.($cursor===null?'':'&cursor='.rawurlencode($cursor));
     }
     /** Fetch all pages in a bounded sample before returning anything for publication. */
-    public static function sample(callable $fetch,int $maxPages=self::MAX_PAGES):array {
+    public static function sample(callable $fetch,int $maxPages=self::MAX_PAGES,?string $startCursor=null,array $history=[]):array {
         if($maxPages<1||$maxPages>self::MAX_PAGES)throw new InvalidArgumentException('Invalid page budget');
-        $pages=[];$cursors=[];$ids=[];$cursor=null;
+        $pages=[];$cursors=array_fill_keys($history,true);$ids=[];$cursor=$startCursor;
+        if(count($history)>self::MAX_PAGES||($cursor!==null&&(!self::validCursor($cursor)||!isset($cursors[substr(hash('sha256',$cursor),0,32)]))))throw new InvalidArgumentException('Invalid continuation history');
         for($i=0;$i<$maxPages;$i++){
             $data=$fetch(self::browseUrl($cursor));
             if(!is_array($data)||!is_array($data['jobs']??null)||!array_is_list($data['jobs'])||count($data['jobs'])>20)
                 throw new RuntimeException('Malformed Himalayas response');
             $next=$data['nextCursor']??null;
-            if($next!==null&&(!self::validCursor($next)||isset($cursors[$next])||$data['jobs']===[]))
+            if($next!==null&&(!self::validCursor($next)||isset($cursors[substr(hash('sha256',$next),0,32)])||$data['jobs']===[]))
                 throw new RuntimeException('Invalid or cyclic Himalayas continuation');
             foreach($data['jobs'] as $j){
                 $id=is_array($j)?($j['guid']??null):null;
@@ -37,9 +38,9 @@ final class HimalayasFeed
             }
             $pages[]=$data;
             if($next===null)break;
-            $cursors[$next]=true;$cursor=$next;
+            $cursors[substr(hash('sha256',$next),0,32)]=true;$cursor=$next;
         }
-        return ['pages'=>$pages,'continuation_present'=>$next!==null,'partial'=>true];
+        return ['pages'=>$pages,'continuation_present'=>$next!==null,'partial'=>true,'next_cursor'=>$next,'cursor_history'=>array_keys($cursors)];
     }
     /** Search is page-based, not cursor-based. Country filter is discovery, not proof of eligibility. */
     public static function indiaSample(callable $fetch):array {
@@ -116,12 +117,12 @@ final class HimalayasFeed
             &&is_string($j['first_seen_at']??null)&&is_string($j['last_seen_at']??null)
             &&(strtotime($j['last_status_checked_at']??'')?:0)<=$now-900);
         uasort($due,static fn($a,$b)=>strcmp($a['last_status_checked_at']??'', $b['last_status_checked_at']??'')?:strcmp($a['id'],$b['id']));
-        $checked=0;$errors=0;
+        $checked=0;$errors=0;$retryAt=0;
         foreach(array_slice($due,0,self::MAX_STATUS,true) as $id=>$old){
             try{$result=$request(self::statusUrl($old['source_guid']));$rows[$id]=self::reconcile($old,$result,$now);$checked++;}
-            catch(RuntimeException|JsonException|InvalidArgumentException){$errors++;break;}
+            catch(RuntimeException|JsonException|InvalidArgumentException $e){$errors++;if($e instanceof ProviderRetryLater)$retryAt=$e->retryAt;break;}
         }
-        return ['rows'=>$rows,'checked'=>$checked,'errors'=>$errors];
+        return ['rows'=>$rows,'checked'=>$checked,'errors'=>$errors,'retry_at'=>$retryAt];
     }
     /** Never allow a stale browse page to resurrect a previously confirmed closed record. */
     public static function preserveClosed(array $old,array $new):array {

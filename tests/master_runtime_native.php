@@ -40,6 +40,28 @@ try{
     $snapshot=$store->snapshot('himalayas',$now);$store->persist('himalayas',$snapshot,[$second['id']=>$second],$summary,$now);
     file_put_contents($root.'/storage/quarantine.json',json_encode([$second['id']=>['held'=>true]],JSON_THROW_ON_ERROR));
     checkDb($store->catalogue($permitted,$now)===[],'Legacy moderation hold still suppresses SQL catalogue');unlink($root.'/storage/quarantine.json');
+    // Scheduler tests use a synthetic advancing clock and a second native DB connection.
+    $tick=$now+86400;$scheduled=$store->scheduledSnapshot('himalayas',$tick);
+    checkDb($scheduled['schedule']['due'],'Master scheduler is due after daily interval');
+    $otherStore=MasterJobStore::connect($root);
+    try{$otherStore->scheduledSnapshot('himalayas',$tick);$blocked=false;}catch(RuntimeException){$blocked=true;}
+    checkDb($blocked,'Database lease blocks overlapping workers across release directories');
+    $sample=['next_cursor'=>'private-opaque-cursor','cursor_history'=>[IngestionSchedule::cursorHash('private-opaque-cursor')]];
+    $store->persist('himalayas',$scheduled,$scheduled['rows'],$summary+['private_sample'=>$sample],$tick);
+    $store->releaseSchedule('himalayas');
+    $early=$otherStore->scheduledSnapshot('himalayas',$tick+1);
+    checkDb(!$early['schedule']['due'],'Persisted cadence prevents another immediate source run');$otherStore->releaseSchedule('himalayas');
+    $next=$store->scheduledSnapshot('himalayas',$tick+86400);
+    checkDb($next['schedule']['cursor']==='private-opaque-cursor','Committed SQL checkpoint resumes on next eligible run');
+    $before=$masterPdo->query('SELECT cursor_checkpoint FROM sync_runs ORDER BY id DESC LIMIT 1')->fetchColumn();
+    try{$store->persist('himalayas',$next,['bad'=>['id'=>'bad']],$summary,$tick+86400);$failed=false;}catch(RuntimeException){$failed=true;}
+    checkDb($failed&&$before===$masterPdo->query('SELECT cursor_checkpoint FROM sync_runs ORDER BY id DESC LIMIT 1')->fetchColumn(),'Failed SQL transaction cannot advance cursor');
+    $store->recordFailure('himalayas',$next,$tick+86400,$tick+90000);$store->releaseSchedule('himalayas');
+    $retry=$otherStore->scheduledSnapshot('himalayas',$tick+90000);
+    checkDb($retry['schedule']['due']&&$retry['schedule']['cursor']==='private-opaque-cursor','Failure receipt preserves prior committed cursor after cooldown');
+    $otherStore->persist('himalayas',$retry,$retry['rows'],$summary,$tick+90000);$otherStore->releaseSchedule('himalayas');
+    $reset=$store->scheduledSnapshot('himalayas',$tick+176400);
+    checkDb($reset['schedule']['due']&&$reset['schedule']['cursor']===null,'Completed continuation returns to recent head');$store->releaseSchedule('himalayas');
     $masterPdo->exec('UPDATE source_policies SET hold_generation=hold_generation+1');
     checkDb($store->catalogue($permitted,$now)===[],'Old generation hidden after policy revision');
     unlink($approval);try{$store->catalogue($permitted,$now);$failed=false;}catch(RuntimeException){$failed=true;}

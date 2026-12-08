@@ -32,12 +32,13 @@ if (!$fixture && !$policy['enabled']) {fwrite(STDERR,"Provider disabled in polic
 if (!$fixture && strtotime((string)($policy['checked_at']??'')) < time()-30*86400){fwrite(STDERR,"Provider rights need re-review (>30 days); sync blocked\n");exit(3);}
 $lock=fopen($base.'/storage/sync.lock','c');
 if(!$lock||!flock($lock,LOCK_EX|LOCK_NB)){fwrite(STDERR,"Concurrent sync blocked\n");exit(4);}
+$store=null;$snapshot=null;$scheduled=false;
 try {
-    $store=null;$snapshot=null;
     if($fixture===null){
         require_once $base.'/src/MasterJobStore.php';
         if(!MasterJobStore::enabled())throw new RuntimeException('Master SQL runtime required for live ingestion');
-        $store=MasterJobStore::connect($base);$snapshot=$store->snapshot($provider,time());
+        $store=MasterJobStore::connect($base);$snapshot=$store->scheduledSnapshot($provider,time());$scheduled=true;
+        if(!$snapshot['schedule']['due']){echo json_encode(['provider'=>$provider,'outcome'=>'not_due','qualifying_observation'=>false])."\n";return;}
     }
     $payloads=[]; $indiaPages=0;
     // A recent-window Jobicy feed is never a full source inventory.
@@ -49,7 +50,7 @@ try {
     } elseif($provider==='jobicy'){
         $payloads=[ProviderHttp::fetchJson('https://jobicy.com/api/v2/remote-jobs?count=100')];
     } else {
-        $sample=HimalayasFeed::sample(static fn($url)=>ProviderHttp::fetchJson($url,1200000));
+        $sample=HimalayasFeed::sample(static fn($url)=>ProviderHttp::fetchJson($url,1200000),HimalayasFeed::MAX_PAGES,$snapshot['schedule']['cursor'],$snapshot['schedule']['history']);
         $targeted=HimalayasFeed::indiaSample(static fn($url)=>ProviderHttp::fetchJson($url,1200000));
         $indiaPages=count($targeted);
         $payloads=array_merge($sample['pages'],$targeted);$partial=true;
@@ -90,10 +91,10 @@ try {
         $existing[$id]=$job;
     }
     // Bounded detail reconciliation is separate from discovery. No absence implies closure.
-    $statusChecked=0;$statusErrors=0;
+    $statusChecked=0;$statusErrors=0;$retryAt=0;
     if($provider==='himalayas'&&$fixture===null){
         $detail=HimalayasFeed::refreshDetails($existing,static fn($url)=>ProviderHttp::request($url,1200000),time());
-        $existing=$detail['rows'];$statusChecked=$detail['checked'];$statusErrors=$detail['errors'];
+        $existing=$detail['rows'];$statusChecked=$detail['checked'];$statusErrors=$detail['errors'];$retryAt=$detail['retry_at'];
     }
     // Missing from a bounded feed does NOT imply closed. Retention is visibility-limited by 72h freshness.
     $now=time();
@@ -108,7 +109,7 @@ try {
         'pagination_mode'=>$provider==='himalayas'?($fixture!==null?'historical_fixture':'opaque_cursor_bounded'):'bounded_recent_feed',
         'status_checks'=>$statusChecked,'status_errors'=>$statusErrors,'india_search_pages'=>$indiaPages,'qualifying_observation'=>false,'continuation_present'=>$sample['continuation_present']??null];
     if($fixture===null){
-        $summary['sql_receipt']=$store->persist($provider,$snapshot,$existing,$summary,$now);
+        $summary['sql_receipt']=$store->persist($provider,$snapshot,$existing,$summary+['private_sample'=>$sample??null,'private_retry_at'=>$retryAt],$now);
         $summary['observation_status']='withheld_until_scheduled_acceptance';
     }else{
         $oldStats=is_array($old['providers']??null)?$old['providers']:[];
@@ -125,4 +126,9 @@ try {
         }finally{if(is_file($temp))unlink($temp);}
     }
     echo json_encode($summary,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES)."\n";
-} catch(Throwable $e){fwrite(STDERR,"Sync failed safely; no successful SQL generation claimed (".get_class($e).")\n");exit(1);}finally{flock($lock,LOCK_UN);fclose($lock);}
+} catch(Throwable $e){
+    if($scheduled&&$snapshot['schedule']['due']){
+        try{$store->recordFailure($provider,$snapshot,time(),$e instanceof ProviderRetryLater?$e->retryAt:0);}catch(Throwable){fwrite(STDERR,"Failed-run receipt unavailable; inspect private runtime health\n");}
+    }
+    fwrite(STDERR,"Sync failed safely; no successful SQL generation claimed (".get_class($e).")\n");exit(1);
+}finally{if($scheduled)$store->releaseSchedule($provider);flock($lock,LOCK_UN);fclose($lock);}

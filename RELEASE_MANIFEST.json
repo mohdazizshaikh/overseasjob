@@ -7,7 +7,7 @@
   "public_launch_ready": false,
   "local_regression": {
     "status": "TARGETED_LOCAL_TESTS_ONLY_BEFORE_CI",
-    "tests": "17 new mapping, 112 PHP, 14 transport and 30 current-provider checks; native SQL and complete application CI pending at commit creation."
+    "tests": "16 scheduler, 112 PHP, 17 mapping, 14 transport and 30 provider contract checks locally passed. Native scheduler and whole-tree CI pending at commit creation."
   },
   "canonical_documentation": {
     "status": "EXACT_FOUNDER_V141_ZIP_IMPORTED__CI_VALIDATION_PENDING",
@@ -35,8 +35,8 @@
   "hostinger_staging_verified": false,
   "browser_e2e_verified": false,
   "real_job_feed_verified": false,
-  "developer_notes": "Recovered application v0.9.37 local candidate: v1.5 tools/workspace, held master migration, shared provider catalogue and native read-only shadow. Original 0.31.0 lineage, master native writes/reads and changed-code browser acceptance remain unresolved; no public SQL cutover. 2026-12-09: R01 MIME and R05–R07 bounded current Himalayas adapter/closure partial implementation. SQL runtime, native migration, real cron and launch acceptance remain blocked; see docs/PROVIDER_CONTRACT_DELTA_20261208.md. 2026-12-09: R03/R04 explicit master-provider SQL transaction and read runtime, synthetic native test, no live source or launch activation.",
-  "file_count_excluding_manifest": 216,
+  "developer_notes": "Recovered application v0.9.37 local candidate: v1.5 tools/workspace, held master migration, shared provider catalogue and native read-only shadow. Original 0.31.0 lineage, master native writes/reads and changed-code browser acceptance remain unresolved; no public SQL cutover. 2026-12-09: R01 MIME and R05–R07 bounded current Himalayas adapter/closure partial implementation. SQL runtime, native migration, real cron and launch acceptance remain blocked; see docs/PROVIDER_CONTRACT_DELTA_20261208.md. 2026-12-09: R03/R04 explicit master-provider SQL transaction and read runtime, synthetic native test, no live source or launch activation. 2026-12-09: R04/R06/R08 durable cursor and retry deadlines in sync_runs, bounded daily/12-hour cadence and DB-level overlapping-run guard. No source activation, actual cron or observation; retention and lineage still pending.",
+  "file_count_excluding_manifest": 218,
   "files": [
     {
       "path": ".env.example",
@@ -675,8 +675,8 @@
     },
     {
       "path": "scripts/sync_jobs.php",
-      "bytes": 7821,
-      "sha256": "2e036241d25cf103546dac7762c66f432164f031e5d308510e9434c4932a8520"
+      "bytes": 8525,
+      "sha256": "43bfd1901d5ef3339c22962fe13870f73594b294f468c3c6e2f030b9bd6ab61c"
     },
     {
       "path": "scripts/theme_collision_audit.php",
@@ -745,8 +745,13 @@
     },
     {
       "path": "src/HimalayasFeed.php",
-      "bytes": 8189,
-      "sha256": "cdfdce51105c6dca6e3287d09a2fe8168bea9aaa32ce747353114e79082872f3"
+      "bytes": 8692,
+      "sha256": "0cabd585cc6823080d8835cbf071ecb486ede807a3f62934dbb85a1f460ee942"
+    },
+    {
+      "path": "src/IngestionSchedule.php",
+      "bytes": 4005,
+      "sha256": "340e050c631b96e020a7533557e9f233fa9943d24c62afd24efe839c6bd999d6"
     },
     {
       "path": "src/Jobs.php",
@@ -765,8 +770,8 @@
     },
     {
       "path": "src/MasterJobStore.php",
-      "bytes": 16565,
-      "sha256": "edfb4e0c68711a139e48f52c21692175132df708126220c0994efb975ed07aaf"
+      "bytes": 20350,
+      "sha256": "d246494f753657ec174142a83914a0af975cb6ec6a2a8fc55a2279367a22549d"
     },
     {
       "path": "src/OpsSnapshot.php",
@@ -795,8 +800,8 @@
     },
     {
       "path": "src/ProviderHttp.php",
-      "bytes": 6482,
-      "sha256": "d15e2a1e1365c3aa92782d99a6919213062cfb4f6e74489c609c756f6303d397"
+      "bytes": 7223,
+      "sha256": "ab039cd21436a382c0d037f7a86e6c53ea879cd2f96ccac5a774195cc5e9053b"
     },
     {
       "path": "src/RecruiterMailer.php",
@@ -984,6 +989,11 @@
       "sha256": "03ccb85cad54568e7a5a970a4a5dc87c08d668118b1fc803525e05452cbb8a6f"
     },
     {
+      "path": "tests/ingestion_schedule_tests.php",
+      "bytes": 4019,
+      "sha256": "b85eda0868fc86db66c22565f324f686f7140a85192cd84a75019e2624ed93c8"
+    },
+    {
       "path": "tests/js_tests.mjs",
       "bytes": 3310,
       "sha256": "47f453459546cffeaee1fef6efbd6eefb5fab8473466a83a4c7590e1b5788aa7"
@@ -1030,8 +1040,8 @@
     },
     {
       "path": "tests/master_runtime_native.php",
-      "bytes": 6990,
-      "sha256": "df8208ef587d83df2a420579305f07ba4c3400573d7ef4fe536a096723f9293e"
+      "bytes": 9297,
+      "sha256": "8939e8d8a8d8b0136a10e7977a4a2162fdc98e6cff99362759de70480e1d7b79"
     },
     {
       "path": "tests/module_register_tests.php",
@@ -1095,8 +1105,8 @@
     },
     {
       "path": "tests/run.sh",
-      "bytes": 2895,
-      "sha256": "7d1443cea90b7589d66f45a8bdd2d1ce52dc7ad74da1c26974b1c40ca3ed4f9d"
+      "bytes": 2942,
+      "sha256": "2c51a196c0e25512eed84605b629e22a0b5725607cd48a72a252b045e2268954"
     },
     {
       "path": "tests/shared_host_layout_tests.php",

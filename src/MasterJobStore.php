@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__.'/Jobs.php';
 require_once __DIR__.'/SourcePermissionGate.php';
 require_once __DIR__.'/Reports.php';
+require_once __DIR__.'/IngestionSchedule.php';
 
 /** Provider-only canonical SQL runtime. No DDL, permission creation or source calls. */
 final class MasterJobStore
@@ -63,6 +64,42 @@ final class MasterJobStore
         }
         return ['policy_hash'=>self::digest($p),'rows_hash'=>self::digest($raw),'rows'=>$rows,'started_at'=>$now];
     }
+    private function latestReceipt(array $p,bool $success=false):?array {
+        $q=$this->pdo->prepare("SELECT id,completed_at,outcome,cursor_checkpoint FROM sync_runs WHERE source_policy_id=? AND completed_at IS NOT NULL".($success?" AND outcome IN ('completed','partial')":"")." ORDER BY id DESC LIMIT 1");
+        $q->execute([$p['id']]);$r=$q->fetch(PDO::FETCH_ASSOC);$q->closeCursor();return $r?:null;
+    }
+    private function leaseKey(string $provider):string {
+        IngestionSchedule::interval($provider);return 'oj-ingest:'.substr(hash('sha256',(string)$this->pdo->query('SELECT DATABASE()')->fetchColumn().':'.$provider),0,48);
+    }
+    public function releaseSchedule(string $provider):void {
+        $q=$this->pdo->prepare('SELECT RELEASE_LOCK(?)');$q->execute([$this->leaseKey($provider)]);$q->closeCursor();
+    }
+    private function assertLease(string $provider):void {
+        $q=$this->pdo->prepare('SELECT IS_USED_LOCK(?)=CONNECTION_ID()');$q->execute([$this->leaseKey($provider)]);$held=(int)$q->fetchColumn()===1;$q->closeCursor();
+        if(!$held)throw new RuntimeException('Scheduler lease lost');
+    }
+    /** Nonblocking cross-process and cross-release lock, held through the outbound run. */
+    public function scheduledSnapshot(string $provider,int $now):array {
+        $q=$this->pdo->prepare('SELECT GET_LOCK(?,0)');$q->execute([$this->leaseKey($provider)]);$ok=(int)$q->fetchColumn()===1;$q->closeCursor();
+        if(!$ok)throw new RuntimeException('Concurrent database sync blocked');
+        try{
+            $p=$this->policy($provider,$now);$snapshot=$this->snapshot($provider,$now);
+            if(self::digest($p)!==$snapshot['policy_hash'])throw new RuntimeException('Policy changed during scheduling');
+            $latest=$this->latestReceipt($p);$snapshot['receipt_id']=(string)($latest['id']??'');
+            $snapshot['schedule']=IngestionSchedule::plan($provider,$latest,$this->latestReceipt($p,true),$snapshot['policy_hash'],$now);
+            return $snapshot;
+        }catch(Throwable $e){$this->releaseSchedule($provider);throw $e;}
+    }
+    /** Failed attempts cannot advance the last committed continuation or qualify as observation. */
+    public function recordFailure(string $provider,array $snapshot,int $now,int $retryAt):void {
+        $this->assertLease($provider);$this->pdo->beginTransaction();
+        try{
+            $p=$this->policy($provider,$now,true);
+            if(self::digest($p)!==$snapshot['policy_hash']||(string)($this->latestReceipt($p)['id']??'')!==$snapshot['receipt_id'])throw new RuntimeException('Scheduler receipt changed');
+            $q=$this->pdo->prepare("INSERT INTO sync_runs(source_policy_id,started_at,completed_at,outcome,cursor_checkpoint,error_code,policy_generation) VALUES (?,?,?,'failed',?,'provider_run_failed',?)");
+            $q->execute([$p['id'],gmdate('Y-m-d H:i:s',$snapshot['started_at']),gmdate('Y-m-d H:i:s',$now),IngestionSchedule::failure($retryAt),$p['hold_generation']]);$this->pdo->commit();
+        }catch(Throwable $e){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
+    }
     private static function date(mixed $v,int $now,bool $future=false):?string {
         if($v===null)return null;
         if(!is_string($v)||!preg_match('/^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/D',$v)||Jobs::utc($v)!==$v||(!$future&&strtotime($v)>$now))throw new RuntimeException('Invalid provider chronology');
@@ -95,7 +132,13 @@ final class MasterJobStore
     public function persist(string $provider,array $snapshot,array $rows,array $summary,int $now):array {
         if(count($rows)>self::LIMIT||strlen(self::json($rows))>16000000||($summary['from_fixture']??null)!==false||($summary['provider']??null)!==$provider)throw new RuntimeException('Invalid SQL generation');
         $started=$snapshot['started_at']??null;if(!is_int($started)||$started>$now||$started<$now-600)throw new RuntimeException('Expired generation');
-        $key=self::digest([$provider,$snapshot['policy_hash'],$snapshot['rows_hash'],$started,$rows]);
+        $checkpoint=null;
+        if(isset($snapshot['schedule'])){
+            $this->assertLease($provider);
+            if(!$snapshot['schedule']['due'])throw new RuntimeException('Scheduler cooldown active');
+            $checkpoint=IngestionSchedule::success($provider,$snapshot['schedule'],$summary['private_sample']??null,$snapshot['policy_hash'],(int)($summary['private_retry_at']??0));
+        }
+        $key=self::digest([$provider,$snapshot['policy_hash'],$snapshot['rows_hash'],$started,$rows,$checkpoint]);
         $at=gmdate('Y-m-d H:i:s',$now);$holds=$this->holds();
         $this->pdo->beginTransaction();
         try{
@@ -103,6 +146,7 @@ final class MasterJobStore
             $q=$this->pdo->prepare('SELECT id FROM sync_runs WHERE run_key=? AND source_policy_id=?');$q->execute([$key,$p['id']]);$replay=$q->fetchColumn();$q->closeCursor();
             if($replay!==false){$this->pdo->commit();return ['run_id'=>(int)$replay,'replay'=>true];}
             if(self::digest($p)!==$snapshot['policy_hash']||self::digest($raw)!==$snapshot['rows_hash'])throw new RuntimeException('Master generation conflict');
+            if(isset($snapshot['schedule'])&&(string)($this->latestReceipt($p)['id']??'')!==$snapshot['receipt_id'])throw new RuntimeException('Scheduler receipt changed');
             $old=array_column($raw,null,'provider_job_id');$inserted=0;$updated=0;
             foreach($rows as $id=>$j){
                 if(!is_array($j)||($j['id']??null)!==$id)throw new RuntimeException('Invalid generation identity');
@@ -130,7 +174,7 @@ final class MasterJobStore
             }
             if(count($raw)+$inserted>self::LIMIT)throw new RuntimeException('Master source capacity exceeded');
             if(self::digest($this->policy($provider,time(),true))!==$snapshot['policy_hash'])throw new RuntimeException('Source approval changed before commit');
-            $q=$this->pdo->prepare("INSERT INTO sync_runs(source_policy_id,started_at,completed_at,outcome,fetched_count,inserted_count,updated_count,run_key,policy_generation) VALUES (?,?,?,'partial',?,?,?,?,?)");$q->execute([$p['id'],gmdate('Y-m-d H:i:s',$started),$at,(int)($summary['raw_fetched']??0),$inserted,$updated,$key,$p['hold_generation']]);
+            $q=$this->pdo->prepare("INSERT INTO sync_runs(source_policy_id,started_at,completed_at,outcome,fetched_count,inserted_count,updated_count,run_key,policy_generation,cursor_checkpoint) VALUES (?,?,?,'partial',?,?,?,?,?,?)");$q->execute([$p['id'],gmdate('Y-m-d H:i:s',$started),$at,(int)($summary['raw_fetched']??0),$inserted,$updated,$key,$p['hold_generation'],$checkpoint]);
             $run=$this->pdo->lastInsertId();$this->pdo->commit();return ['run_id'=>(int)$run,'inserted'=>$inserted,'updated'=>$updated,'replay'=>false];
         }catch(Throwable $e){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
     }
