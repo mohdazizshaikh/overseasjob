@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/Jobs.php';
+require_once __DIR__.'/LegacyReportReceipt.php';
 /** Private provider-report workflow. No source activation, network, or automatic publication. */
 final class MasterModeration
 {
@@ -50,12 +51,18 @@ final class MasterModeration
             return 'sql-report-'.$reportId;
         });
     }
-    public function legacyReportsReconciled(string $hash):bool {
-        if(!preg_match('/^[a-f0-9]{64}$/D',$hash))return false;
+    public function legacyReportsReconciled(?string $hash,array $original):bool {
         $rows=$this->pdo->query("SELECT detail_json FROM operational_audit WHERE event_code='legacy_master_import' ORDER BY id LIMIT 2")->fetchAll(PDO::FETCH_COLUMN);
+        if(!$rows)return $original===[];
         if(count($rows)!==1)return false;
         $receipt=json_decode($rows[0],true,64,JSON_THROW_ON_ERROR);
-        return ($receipt['hashes']['reports.json']??null)===$hash;
+        $expected=LegacyReportReceipt::mapping($receipt,$hash,$original);
+        if(!$expected)return true;
+        $q=$this->pdo->prepare("SELECT r.*,p.slug,j.provider_job_id FROM job_reports r JOIN jobs j ON j.id=r.job_id JOIN source_policies p ON p.id=j.source_policy_id WHERE j.origin='provider' AND r.id IN (".implode(',',array_fill(0,count($expected),'?')).")");
+        $q->execute(array_map('strval',array_keys($expected)));$actual=$q->fetchAll(PDO::FETCH_ASSOC);$q->closeCursor();
+        if(count($actual)!==count($expected))return false;
+        foreach($actual as $r)if(!isset($expected[$r['id']])||!LegacyReportReceipt::matches($expected[$r['id']],$r,self::route($r['slug'],$r['provider_job_id'])))return false;
+        return true;
     }
     public function pending():array {
         $q=$this->pdo->query("SELECT r.*,p.slug,j.provider_job_id FROM job_reports r JOIN jobs j ON j.id=r.job_id JOIN source_policies p ON p.id=j.source_policy_id WHERE j.origin='provider' AND r.status IN ('new','triage') ORDER BY r.id LIMIT 201");$rows=$q->fetchAll(PDO::FETCH_ASSOC);if(count($rows)>200)throw new RuntimeException('Report capacity exceeded');

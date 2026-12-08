@@ -15,7 +15,7 @@ final class Reports
     }
     private static function requireLegacyReconciled(string $storage,MasterModeration $master):void {
         $rows=self::legacyRead($storage,$hash);
-        if($rows!==[]&&!$master->legacyReportsReconciled($hash))throw new RuntimeException('Legacy report migration required or snapshot changed');
+        if(!$master->legacyReportsReconciled($hash,$rows))throw new RuntimeException('Legacy report migration required or snapshot changed');
     }
     private static function legacyRead(string $storage,?string &$hash=null):array
     {
@@ -86,7 +86,7 @@ final class Reports
     /** Explicitly trusted CLI workflow; source sync never removes quarantine state. */
     public static function decide(string $storage,string $reportId,string $decision,string $note):void
     {
-        if(($master=self::master($storage))!==null){$master->decide($reportId,$decision,$note,time());return;}
+        if(($master=self::master($storage))!==null){self::requireLegacyReconciled($storage,$master);$master->decide($reportId,$decision,$note,time());return;}
         if(!in_array($decision,['quarantine','dismiss','resolve'],true))throw new InvalidArgumentException('Unsupported review decision');
         if(trim($note)===''||strlen($note)>280)throw new InvalidArgumentException('A brief review reason is required');
         self::locked($storage,function()use($storage,$reportId,$decision,$note){
@@ -108,7 +108,7 @@ final class Reports
     }
     public static function reopen(string $storage,string $jobId,string $note):void
     {
-        if(($master=self::master($storage))!==null){$master->reopen($jobId,$note,time());return;}
+        if(($master=self::master($storage))!==null){self::requireLegacyReconciled($storage,$master);$master->reopen($jobId,$note,time());return;}
         if(trim($note)===''||strlen($note)>280)throw new InvalidArgumentException('A reason is required');
         self::locked($storage,function()use($storage,$jobId,$note){
             $states=self::quarantine($storage);

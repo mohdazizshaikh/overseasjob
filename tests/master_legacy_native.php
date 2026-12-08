@@ -40,6 +40,22 @@ try{
     file_put_contents($root.'/storage/quarantine.json',$raw['quarantine.json']);chmod($root.'/storage/quarantine.json',0600);
     $pending=Reports::read($root.'/storage');checkDb(count($pending)===1&&$pending[0]['job_id']===$id&&str_starts_with($pending[0]['id'],'sql-report-'),'Exact legacy report receipt unblocks canonical SQL moderation queue');
     file_put_contents($root.'/storage/reports.json',$changed['reports.json']);checkDb($reject(fn()=>Reports::read($root.'/storage')),'Changed legacy report snapshot fails closed');file_put_contents($root.'/storage/reports.json',$raw['reports.json']);
+    // A valid historical receipt cannot hide incomplete or mis-associated restored complaints.
+    $pendingId=$mdb->query("SELECT id FROM job_reports WHERE status='new'")->fetchColumn();
+    $otherJob=$mdb->query('SELECT id FROM jobs ORDER BY id DESC LIMIT 1')->fetchColumn();
+    $firstJob=$mdb->query('SELECT id FROM jobs ORDER BY id LIMIT 1')->fetchColumn();
+    $mdb->exec("UPDATE job_reports SET job_id=".(int)$otherJob." WHERE id=".(int)$pendingId);
+    checkDb($reject(fn()=>Reports::read($root.'/storage')),'Wrong migrated SQL report association blocks queue despite valid receipt');
+    $mdb->exec("UPDATE job_reports SET job_id=".(int)$firstJob." WHERE id=".(int)$pendingId);
+    rename($root.'/storage/reports.json',$root.'/storage/reports.offline');
+    checkDb($reject(fn()=>Reports::read($root.'/storage'))&&$reject(fn()=>Reports::decide($root.'/storage','sql-report-'.$pendingId,'dismiss','Synthetic missing snapshot')),'Missing original complaint snapshot blocks queue and owner decision');
+    rename($root.'/storage/reports.offline',$root.'/storage/reports.json');
+    $mdb->beginTransaction();
+    $mdb->exec("DELETE FROM job_reports WHERE id=".(int)$pendingId);$missing=(new MasterModeration($mdb,$root.'/storage'))->legacyReportsReconciled(hash('sha256',$raw['reports.json']),[$a,$b])===false;
+    $mdb->rollBack();
+    checkDb($missing,'Missing imported SQL complaint detected even with intact receipt');
+    Reports::decide($root.'/storage','sql-report-'.$pendingId,'dismiss','Synthetic legitimate subsequent review');
+    checkDb(Reports::read($root.'/storage')===[],'Legitimate subsequent SQL review preserves reconciliation');
     checkDb((int)$mdb->query('SELECT COUNT(*) FROM sync_runs')->fetchColumn()===0&&(int)$mdb->query('SELECT COUNT(*) FROM source_observations')->fetchColumn()===0,'Migration creates no live sync or source observations');
     // Synthetic independent approval, only in disposable CI, proves subsequent refresh preserves holds and provenance.
     $policy=['enabled'=>true,'checked_at'=>$day,'terms_url'=>'https://himalayas.app/terms','canonical_source_required'=>true,'allow_resyndication'=>false,'allow_jobposting_schema'=>false];
