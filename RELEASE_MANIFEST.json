@@ -6,8 +6,8 @@
   "state": "NOT_DEPLOYED_NOT_PRODUCTION_READY",
   "public_launch_ready": false,
   "local_regression": {
-    "status": "LOCAL_CANDIDATE_REQUIRES_EXACT_EVIDENCE",
-    "tests": "See local development handoff evidence for exact candidate results; no remote CI claim."
+    "status": "TARGETED_EXACT_CHANGED_FILE_TESTS_ONLY",
+    "tests": "112 PHP + 14 transport + 30 current-provider synthetic + 29 permission tests; isolated Apache MIME, private-path and rewrite checks. Whole-tree CI and native/host acceptance not asserted."
   },
   "canonical_documentation": {
     "status": "EXACT_FOUNDER_V141_ZIP_IMPORTED__CI_VALIDATION_PENDING",
@@ -35,8 +35,8 @@
   "hostinger_staging_verified": false,
   "browser_e2e_verified": false,
   "real_job_feed_verified": false,
-  "developer_notes": "Recovered application v0.9.37 local candidate: v1.5 tools/workspace, held master migration, shared provider catalogue and native read-only shadow. Original 0.31.0 lineage, master native writes/reads and changed-code browser acceptance remain unresolved; no public SQL cutover.",
-  "file_count_excluding_manifest": 209,
+  "developer_notes": "Recovered application v0.9.37 local candidate: v1.5 tools/workspace, held master migration, shared provider catalogue and native read-only shadow. Original 0.31.0 lineage, master native writes/reads and changed-code browser acceptance remain unresolved; no public SQL cutover. 2026-12-09: R01 MIME and R05–R07 bounded current Himalayas adapter/closure partial implementation. SQL runtime, native migration, real cron and launch acceptance remain blocked; see docs/PROVIDER_CONTRACT_DELTA_20261208.md.",
+  "file_count_excluding_manifest": 212,
   "files": [
     {
       "path": ".env.example",
@@ -349,6 +349,11 @@
       "sha256": "bc62c7c60ef54de068f9a54cc12052f83b7778624fcf59acd1ae4b979be7c6dc"
     },
     {
+      "path": "docs/PROVIDER_CONTRACT_DELTA_20261208.md",
+      "bytes": 2694,
+      "sha256": "2d325949e38f6b99a1c8bf86d3c5ac9769006f087d87c97f7fe8fe7f5b890fe8"
+    },
+    {
       "path": "docs/PROVIDER_CURSOR_AND_DATE_CORRECTION_v091.md",
       "bytes": 3170,
       "sha256": "f9807e09c90561cae0b3d532872c175042a5cb6126f2c36ef7cafdde8f4bce86"
@@ -430,8 +435,8 @@
     },
     {
       "path": "public/.htaccess",
-      "bytes": 927,
-      "sha256": "b67e300d4c79d17a657a6382b6a06f5b7a771d02a22ba199d05e85016edae4f7"
+      "bytes": 1001,
+      "sha256": "d158e2d1f80e5ca371d9128e48d54f76ec62975944b3e9b5578a399ae0657903"
     },
     {
       "path": "public/assets/advanced_tools.mjs",
@@ -665,8 +670,8 @@
     },
     {
       "path": "scripts/sync_jobs.php",
-      "bytes": 8074,
-      "sha256": "50ee93557738b3450018a39e1629afcf8853056bd5965e8353459c712362fcb7"
+      "bytes": 9170,
+      "sha256": "16ec7aa079afc057d2aff22fbbfad2f13aa2cdf768b00ee1adfa3f788d86e938"
     },
     {
       "path": "scripts/theme_collision_audit.php",
@@ -734,6 +739,11 @@
       "sha256": "7529bc6482222f880bda897d4f9ff35510f9d0790010658cbf893b4fd126066b"
     },
     {
+      "path": "src/HimalayasFeed.php",
+      "bytes": 8189,
+      "sha256": "cdfdce51105c6dca6e3287d09a2fe8168bea9aaa32ce747353114e79082872f3"
+    },
+    {
       "path": "src/Jobs.php",
       "bytes": 19891,
       "sha256": "e0d8c46652899a06be2d21b71d777059fd659c408d5211de6253db4add47c71f"
@@ -775,8 +785,8 @@
     },
     {
       "path": "src/ProviderHttp.php",
-      "bytes": 5623,
-      "sha256": "cdce1939b590801e45bc04235fa480709751d76216cf095c35f99f6fbfc2940d"
+      "bytes": 6482,
+      "sha256": "d15e2a1e1365c3aa92782d99a6919213062cfb4f6e74489c609c756f6303d397"
     },
     {
       "path": "src/RecruiterMailer.php",
@@ -924,6 +934,11 @@
       "sha256": "7928b2c8102ca1c421968a8b7ddd4a7df0125a06bf9bcbee31003df714f584eb"
     },
     {
+      "path": "tests/himalayas_current_contract_tests.php",
+      "bytes": 7111,
+      "sha256": "032cef9079dc04af629a154eed63c0bf3ead35df73e8e3a540c6f8a332d4a4ca"
+    },
+    {
       "path": "tests/hostinger_bundle_tests.py",
       "bytes": 3450,
       "sha256": "f5d2fba177dfe73a5c718add50fa5121cfac425b3ad38ff142c7d4bcf3a23c67"
@@ -1035,8 +1050,8 @@
     },
     {
       "path": "tests/php_tests.php",
-      "bytes": 21596,
-      "sha256": "06e17544ef3edd02c287ce2613e9e118c41d68b7d353f7e6b8fd3c2c61cc6634"
+      "bytes": 21620,
+      "sha256": "d5f07c63bbaa53baa4021f8502480f4c2d20c71c7a7b67fb3f549112880e2c6c"
     },
     {
       "path": "tests/predeployment_report_tests.php",
@@ -1045,8 +1060,8 @@
     },
     {
       "path": "tests/provider_http_tests.php",
-      "bytes": 4567,
-      "sha256": "a0083ae5f04189869ec15ffa81f5f9531de7bb0ceb79dfdf1e67adb925b7ae2b"
+      "bytes": 4617,
+      "sha256": "34e8fd3752d685eec29ff0fd41ab11655fdfc30bb9a88b34334d10585a3580e1"
     },
     {
       "path": "tests/recruiter_recovery_tests.php",

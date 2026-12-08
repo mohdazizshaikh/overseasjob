@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require dirname(__DIR__).'/src/Jobs.php';
 require dirname(__DIR__).'/src/ProviderHttp.php';
+require_once dirname(__DIR__).'/src/HimalayasFeed.php';
 require dirname(__DIR__).'/src/SourceCoverage.php';
 require dirname(__DIR__).'/src/RoleCoverage.php';
 require dirname(__DIR__).'/src/SourcePermissionGate.php';
@@ -32,7 +33,7 @@ if (!$fixture && strtotime((string)($policy['checked_at']??'')) < time()-30*8640
 $lock=fopen($base.'/storage/sync.lock','c');
 if(!$lock||!flock($lock,LOCK_EX|LOCK_NB)){fwrite(STDERR,"Concurrent sync blocked\n");exit(4);}
 try {
-    $payloads=[]; $seenPageSignatures=[];
+    $payloads=[]; $indiaPages=0;
     // A recent-window Jobicy feed is never a full source inventory.
     $partial=($provider==='jobicy');
     if($fixture!==null){
@@ -42,20 +43,10 @@ try {
     } elseif($provider==='jobicy'){
         $payloads=[ProviderHttp::fetchJson('https://jobicy.com/api/v2/remote-jobs?count=100')];
     } else {
-        // Official 2026 OpenAPI browse: offset + limit + totalCount (no cursor).
-        // Preserve old healthy cache if any page conflicts or a crawl is partial.
-        $offset=0;$finished=false;$maxPages=100;
-        for($page=0;$page<$maxPages;$page++){
-            $data=ProviderHttp::fetchJson(Jobs::himalayasBrowseUrl($offset),1200000);
-            $signature=Jobs::himalayasPageSignature($data);
-            if(isset($seenPageSignatures[$signature]))throw new RuntimeException('Repeated Himalayas page; old cache preserved');
-            $seenPageSignatures[$signature]=true;
-            $next=Jobs::himalayasNextOffset($data,$offset);
-            $payloads[]=$data;
-            if($next===null){$finished=true;break;}
-            $offset=$next;
-        }
-        if(!$finished)throw new RuntimeException('Himalayas offset page cap exceeded; old cache preserved');
+        $sample=HimalayasFeed::sample(static fn($url)=>ProviderHttp::fetchJson($url,1200000));
+        $targeted=HimalayasFeed::indiaSample(static fn($url)=>ProviderHttp::fetchJson($url,1200000));
+        $indiaPages=count($targeted);
+        $payloads=array_merge($sample['pages'],$targeted);$partial=true;
     }
     $new=[];$invalid=0;$duplicates=0;$rawFetched=0;$rawApplyFailures=0;
     foreach ($payloads as $data){
@@ -67,8 +58,9 @@ try {
                 ?Jobs::safeUrl($job['url']??null,'jobicy.com')
                 :Jobs::safeUrl($job['applicationLink']??null);
             if($safeRawApply===null)$rawApplyFailures++;
-            $normal=$provider==='jobicy'?Jobs::fromJobicy($job):Jobs::fromHimalayas($job);
+            $normal=$provider==='jobicy'?Jobs::fromJobicy($job):($fixture!==null?Jobs::fromHimalayas($job):HimalayasFeed::normalize($job,time()));
             if(!$normal){$invalid++;continue;}
+            $normal['from_fixture']=$fixture!==null;
             if(isset($new[$normal['id']]))$duplicates++;
             $new[$normal['id']]=$normal;
         }
@@ -84,9 +76,16 @@ try {
     foreach($new as $id=>$job){
         if(isset($existing[$id])){
             $job['first_seen_at']=$existing[$id]['first_seen_at']??$job['first_seen_at'];
+            if($provider==='himalayas')$job=HimalayasFeed::preserveClosed($existing[$id],$job);
             $updated++;
         }
         $existing[$id]=$job;
+    }
+    // Bounded detail reconciliation is separate from discovery. No absence implies closure.
+    $statusChecked=0;$statusErrors=0;
+    if($provider==='himalayas'&&$fixture===null){
+        $detail=HimalayasFeed::refreshDetails($existing,static fn($url)=>ProviderHttp::request($url,1200000),time());
+        $existing=$detail['rows'];$statusChecked=$detail['checked'];$statusErrors=$detail['errors'];
     }
     // Missing from a bounded feed does NOT imply closed. Retention is visibility-limited by 72h freshness.
     $now=time();
@@ -98,16 +97,24 @@ try {
         'raw_apply_link_failures'=>$rawApplyFailures,
         'updated'=>$updated,'from_fixture'=>$fixture!==null,
         'partial_provider_sample'=>$partial,
-        'pagination_mode'=>$provider==='himalayas'?'offset_limit_totalCount':'bounded_recent_feed'];
+        'pagination_mode'=>$provider==='himalayas'?($fixture!==null?'historical_fixture':'opaque_cursor_bounded'):'bounded_recent_feed',
+        'status_checks'=>$statusChecked,'status_errors'=>$statusErrors,'india_search_pages'=>$indiaPages,'qualifying_observation'=>$provider==='jobicy'&&$fixture===null,'continuation_present'=>$sample['continuation_present']??null];
     $oldStats=is_array($old['providers']??null)?$old['providers']:[];
     $oldStats[$provider]=$summary;
     $output=['synced_at'=>gmdate('c'),'providers'=>$oldStats,'jobs'=>array_values($existing)];
+    if($fixture===null){
+        $current=json_decode((string)file_get_contents($base.'/config/provider_policy.json'),true);
+        if(!SourcePermissionGate::publicDisplayAllowed($base,$provider,is_array($current)?$current:[],SourcePermissionGate::runtimeFlags(),time()))
+            throw new RuntimeException('Source approval withdrawn before publication');
+    }
+    $encoded=json_encode($output,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+    if(count($existing)>10000||strlen($encoded)>16000000)throw new RuntimeException('Cache capacity exceeded');
     $temp=tempnam($base.'/storage','jobs-');
     if(!$temp)throw new RuntimeException('Cannot create cache temp file');
-    if(file_put_contents($temp,json_encode($output,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),LOCK_EX)===false)throw new RuntimeException('Cannot write cache');
+    if(file_put_contents($temp,$encoded,LOCK_EX)===false)throw new RuntimeException('Cannot write cache');
     chmod($temp,0600);
     if(!rename($temp,$file))throw new RuntimeException('Atomic cache publish failed');
-    if(!$fixture){
+    if($fixture===null&&$provider==='jobicy'){
         // Record only an actually completed *live* sync, never fixture data or retroactive days.
         // The schema makes local log shape auditable; it is not external source authentication.
         $coverage=SourceCoverage::newLiveObservation($provider,$new,$invalid,$partial,
@@ -127,6 +134,9 @@ try {
             FILE_APPEND|LOCK_EX);
         if($roleWritten===false)throw new RuntimeException('Published cache, but role-cohort log unavailable; release evidence incomplete');
         $summary['role_coverage_logged_v1']=true;
+    } elseif($fixture===null){
+        // Current bounded JSON sample is not a qualifying SQL/cron observation.
+        $summary['observation_status']='withheld_until_sql_runtime_and_scheduled_acceptance';
     }
     echo json_encode($summary,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES)."\n";
 } catch(Throwable $e){fwrite(STDERR,"Sync failed safely: ".$e->getMessage()."\n");exit(1);}finally{flock($lock,LOCK_UN);fclose($lock);}

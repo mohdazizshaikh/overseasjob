@@ -1,0 +1,56 @@
+<?php
+declare(strict_types=1);
+require_once dirname(__DIR__).'/src/HimalayasFeed.php';
+$count=0;
+function currentCheck(string $name,bool $ok):void {
+    global $count;if(!$ok)throw new RuntimeException('FAIL '.$name);$count++;echo 'PASS '.$name."\n";
+}
+function rejects(callable $work):bool {try{$work();return false;}catch(Throwable){return true;}}
+$now=strtotime('2026-12-08T00:00:00Z');
+$raw=['title'=>'Synthetic remote role','guid'=>'https://himalayas.app/companies/sample/jobs/role','applicationLink'=>'https://example.com/apply?a=1','companyName'=>'Synthetic','locationRestrictions'=>[],'timezoneRestrictions'=>[],'pubDate'=>$now-3600,'expiryDate'=>$now+3600];
+$urls=[];
+$sample=HimalayasFeed::sample(function($url)use(&$urls,$raw){$urls[]=$url;return count($urls)===1?['jobs'=>[$raw],'nextCursor'=>'opaque+/=&%']:['jobs'=>[array_replace($raw,['guid'=>'https://himalayas.app/companies/sample/jobs/other'])]];});
+currentCheck('Opaque cursor echoed with RFC3986 encoding, not parsed',$urls===['https://himalayas.app/jobs/api?limit=20','https://himalayas.app/jobs/api?limit=20&cursor=opaque%2B%2F%3D%26%25']);
+currentCheck('End of feed remains a bounded sample, not full inventory',$sample['partial']===true&&$sample['continuation_present']===false&&count($sample['pages'])===2);
+$sample=HimalayasFeed::sample(static fn($url)=>['jobs'=>[$raw],'nextCursor'=>'next'],1);
+currentCheck('Page cap preserves continuation as partial',$sample['continuation_present']===true&&$sample['partial']===true);
+currentCheck('Repeated cursor/identity rejects generation',rejects(fn()=>HimalayasFeed::sample(fn($url)=>['jobs'=>[$raw],'nextCursor'=>'next'])));
+currentCheck('Empty page with continuation rejects generation',rejects(fn()=>HimalayasFeed::sample(fn($url)=>['jobs'=>[],'nextCursor'=>'next'])));
+currentCheck('Oversized cursor rejected',rejects(fn()=>HimalayasFeed::browseUrl(str_repeat('x',1025))));
+currentCheck('Control characters in cursor rejected',rejects(fn()=>HimalayasFeed::browseUrl("a\nb")));
+$indiaUrls=[];
+$india=HimalayasFeed::indiaSample(function($url)use(&$indiaUrls,$raw){$indiaUrls[]=$url;return ['jobs'=>[$raw]];});
+currentCheck('India discovery uses separate page-based endpoint',$indiaUrls===['https://himalayas.app/jobs/api/search?country=IN&page=1']&&count($india)===1);
+$mock=static fn($u,$n)=>['status'=>200,'headers'=>[],'body'=>'{}'];
+currentCheck('Transport permits exact encoded opaque cursor',ProviderHttp::request($urls[1],100,$mock)['status']===200);
+currentCheck('Transport permits only bounded India search pages',ProviderHttp::request($indiaUrls[0],100,$mock)['status']===200&&rejects(fn()=>ProviderHttp::request('https://himalayas.app/jobs/api/search?country=IN&page=3',100,$mock)));
+currentCheck('Transport rejects query injection',rejects(fn()=>ProviderHttp::request($urls[1].'&offset=2',100,$mock)));
+currentCheck('Transport rejects status path traversal',rejects(fn()=>ProviderHttp::request('https://himalayas.app/jobs/api/companies/a/jobs/../other',100,$mock)));
+currentCheck('Transport rejects deprecated offset above documented cap',rejects(fn()=>ProviderHttp::request('https://himalayas.app/jobs/api?limit=20&offset=10001',100,$mock)));
+$job=HimalayasFeed::normalize($raw,$now);
+currentCheck('Current pubDate is source update, not original publication',$job['source_published_at']===null&&$job['source_updated_at']===gmdate('Y-m-d\TH:i:s\Z',$now-3600));
+currentCheck('Current apply destination is preserved exactly',$job['apply_url']===$raw['applicationLink']);
+currentCheck('Malformed or missing expiry not publishable',HimalayasFeed::normalize(array_replace($raw,['expiryDate'=>null]),$now)===null&&HimalayasFeed::normalize(array_replace($raw,['expiryDate'=>'tomorrow']),$now)===null);
+currentCheck('Legacy milliseconds not accepted in current contract',HimalayasFeed::normalize(array_replace($raw,['pubDate'=>$now*1000]),$now)===null);
+currentCheck('Expired row never visible',!Jobs::visible(HimalayasFeed::normalize(array_replace($raw,['expiryDate'=>$now]),$now),$now));
+currentCheck('Status route derived only from exact official GUID',HimalayasFeed::statusUrl($raw['guid'])==='https://himalayas.app/jobs/api/companies/sample/jobs/role'&&HimalayasFeed::statusUrl('opaque-id')===null&&HimalayasFeed::statusUrl($raw['guid'].'?x=1')===null);
+$closed=HimalayasFeed::reconcile($job,['status'=>410,'body'=>''],$now);
+currentCheck('410 hides row and retains original verification date',$closed['availability']==='closed'&&!Jobs::visible($closed,$now)&&$closed['last_verified_at']===$job['last_verified_at']);
+currentCheck('Cached feed cannot resurrect closed row',HimalayasFeed::preserveClosed($closed,$job)['availability']==='closed');
+$missing=HimalayasFeed::reconcile($job,['status'=>404,'body'=>''],$now);
+currentCheck('404 is unknown and hidden, not confirmed closure',$missing['availability']==='unknown'&&!Jobs::visible($missing,$now));
+currentCheck('Transient status does not certify closure',rejects(fn()=>HimalayasFeed::reconcile($job,['status'=>503],$now)));
+currentCheck('Mismatched status identity rejected',rejects(fn()=>HimalayasFeed::reconcile($job,['status'=>200,'body'=>json_encode(['job'=>array_replace($raw,['guid'=>'different'])])],$now)));
+$updated=HimalayasFeed::reconcile($missing,['status'=>200,'body'=>json_encode(['job'=>$raw])],$now+30);
+currentCheck('Matching 200 restores unknown row, preserving discovery history',Jobs::visible($updated,$now+30)&&$updated['first_seen_at']===$job['first_seen_at']&&$updated['last_seen_at']===$job['last_seen_at']);
+$held=HimalayasFeed::reconcile(array_replace($job,['trust_hold'=>true]),['status'=>200,'body'=>json_encode(['job'=>$raw])],$now+30);
+currentCheck('Status refresh cannot remove trust hold',$held['trust_hold']===true&&!Jobs::visible($held,$now+30));
+currentCheck('Confirmed closure needs review even on later status 200',HimalayasFeed::reconcile($closed,['status'=>200,'body'=>json_encode(['job'=>$raw])],$now+30)['availability']==='closed');
+$other=HimalayasFeed::normalize(array_replace($raw,['guid'=>'https://himalayas.app/companies/sample/jobs/zzz']),$now);
+$jobs=[$job['id']=>$job,$other['id']=>$other];$calls=0;
+$review=HimalayasFeed::refreshDetails($jobs,function($url)use(&$calls){if(++$calls===1)return ['status'=>410,'body'=>''];throw new RuntimeException('Synthetic upstream timeout');},$now);
+currentCheck('Successful close survives later transient status failure',$review['checked']===1&&$review['errors']===1&&count(array_filter($review['rows'],fn($r)=>$r['availability']==='closed'))===1);
+currentCheck('Fixture rows do not trigger status calls',HimalayasFeed::refreshDetails([$job['id']=>array_replace($job,['from_fixture'=>true])],fn($url)=>throw new RuntimeException('must not call'),$now)['errors']===0);
+$source=file_get_contents(dirname(__DIR__).'/scripts/sync_jobs.php');
+currentCheck('Bounded Himalayas JSON worker withholds qualifying observation',str_contains($source,"if(\$fixture===null&&\$provider==='jobicy')")&&str_contains($source,'withheld_until_sql_runtime_and_scheduled_acceptance'));
+echo "$count current provider contract checks passed. No upstream calls.\n";

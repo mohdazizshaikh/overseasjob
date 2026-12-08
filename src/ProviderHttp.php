@@ -13,16 +13,22 @@ final class ProviderHttp
            ||!in_array($parts['host']??null,['jobicy.com','himalayas.app'],true)
            ||isset($parts['user'])||isset($parts['pass'])||isset($parts['port'])
            ||isset($parts['fragment'])||strlen($url)>4096)return false;
-        // The source allowlist is a documented endpoint allowlist, not merely a
-        // broad host allowlist. Never query invented per-job status / 410 routes.
+        // Exact documented endpoints; never accept arbitrary provider paths.
         $path=$parts['path']??'';
         $query=$parts['query']??null;
         if($parts['host']==='jobicy.com')
             return $path==='/api/v2/remote-jobs'&&$query==='count=100';
+        if(preg_match('#^/jobs/api/companies/[a-z0-9-]{1,150}/jobs/[a-z0-9-]{1,150}$#D',$path))return $query===null;
+        if($path==='/jobs/api/search')return in_array($query,['country=IN&page=1','country=IN&page=2'],true);
         if($path!=='/jobs/api')return false;
+        if($query==='limit=20')return true;
+        if(is_string($query)&&str_starts_with($query,'limit=20&cursor=')){
+            $encoded=substr($query,16);$token=rawurldecode($encoded);
+            return strlen($token)<=1024&&preg_match('/^[\x21-\x7e]+$/D',$token)===1&&rawurlencode($token)===$encoded;
+        }
         if($query===null)return true; // documented browse endpoint, default page
         if(!preg_match('/^limit=20&offset=(0|[1-9][0-9]{0,6})$/D',$query,$m))return false;
-        return (int)$m[1]<=2_000_000;
+        return (int)$m[1]<=10_000;
     }
 
     /** Parse Retry-After seconds or RFC-compliant HTTP date; never retry too early. */
@@ -44,9 +50,17 @@ final class ProviderHttp
 
     private static function liveTransport(string $url,int $maxBytes):array
     {
+        $auth='';
+        if(parse_url($url,PHP_URL_HOST)==='himalayas.app'){
+            $key=getenv('HIMALAYAS_API_KEY');
+            if(is_string($key)&&$key!==''){
+                if(strlen($key)>512||!preg_match('/^[A-Za-z0-9._~-]+$/D',$key))throw new InvalidArgumentException('Invalid provider key format');
+                $auth="Authorization: Bearer ".$key."\r\n";
+            }
+        }
         $ctx=stream_context_create(['http'=>[
             'timeout'=>20,'follow_location'=>0,'ignore_errors'=>true,
-            'header'=>"Accept: application/json\r\nUser-Agent: OverseasJob.in/0.9 (+https://overseasjob.in; source-linked cache)\r\n",
+            'header'=>"Accept: application/json\r\nUser-Agent: OverseasJob.in/0.9 (+https://overseasjob.in; source-linked cache)\r\n".$auth,
         ],'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true]]);
         $fp=@fopen($url,'rb',false,$ctx);
         if(!$fp)throw new RuntimeException('Provider connection unavailable');
