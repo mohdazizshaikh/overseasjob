@@ -3,8 +3,7 @@ declare(strict_types=1);
 require_once __DIR__.'/Jobs.php';
 require_once __DIR__.'/Reports.php';
 
-/** One bounded public read contract. Native master projection is read-only shadow work;
- * no environment switch can route public traffic to an unaccepted database. */
+/** One bounded public read contract shared by legacy preview and explicit master SQL mode. */
 final class Catalogue
 {
     public const MAX_ROWS=10000;
@@ -58,12 +57,12 @@ final class Catalogue
         $salary=['salary_min'=>null,'salary_max'=>null,'salary_currency'=>null,'salary_period'=>null];
         if(Jobs::salaryLabel($j)!==null){foreach($salary as $key=>$unused)$salary[$key]=$j[$key]??null;}
         $date=static fn($v)=>self::exactUtc($v)&&strtotime($v)<=$now?$v:null;
-        // Explicit canonical v1.5 uncertainty overrides the old v1.4.1 cached Himalayas date.
+        // Old Himalayas dates remain unknown; current contract explicitly distinguishes source update.
         return ['id'=>$j['id'],'origin'=>'provider','provider'=>$p,'provider_job_id'=>$id,'provider_route_key'=>$route,
             'source_name'=>ucfirst($p),'source_url'=>$source,'apply_url'=>$apply,'title'=>$j['title'],'company_name'=>$j['company_name']??null,
             'description'=>Jobs::text($j['description']??'',300),'work_mode'=>$j['work_mode'],'work_country'=>$country,'employer_country'=>Countries::alpha2($j['employer_country']??null),
             'eligible_from_in'=>$elig,'location_eligibility'=>$geo,'time_zone_eligibility'=>$tz,'eligibility_evidence'=>$evidence,'visa_sponsorship'=>'unknown',
-            'source_published_at'=>$p==='himalayas'?null:$date($j['source_published_at']??null),'source_updated_at'=>null,
+            'source_published_at'=>$p==='himalayas'?null:$date($j['source_published_at']??null),'source_updated_at'=>$p==='himalayas'&&($j['provider_contract']??null)==='himalayas_2026_12'?$date($j['source_updated_at']??null):null,
             'first_seen_at'=>$j['first_seen_at'],'last_seen_at'=>$j['last_seen_at'],'last_verified_at'=>$j['last_verified_at'],'valid_through'=>$j['valid_through']??null,
             'availability'=>'active','display_status'=>'visible','rights'=>['attribution_required'=>true,'allow_jobposting_schema'=>false,'allow_resyndication'=>false],'reason_tags'=>[],'employment_type'=>self::text($j['employment_type']??null,48)?$j['employment_type']:null]+$salary;
     }
@@ -145,7 +144,7 @@ final class Catalogue
         if(!in_array($tool,['salary','compare'],true))return null;
         return ['amount'=>(string)$min,'currency'=>$j['salary_currency'],'period'=>$j['salary_period']==='year'?'annual':'monthly','basis'=>'unknown'];
     }
-    /** Fixed read-only query. No SQL public switch until write-side and native acceptance. */
+    /** Fixed read query; MasterJobStore adds current policy-generation and local hold checks. */
     public const MASTER_QUERY="SELECT j.id AS db_id,j.origin,j.provider_job_id,j.title,j.company_name,j.description_sanitized,j.work_mode,j.work_country,j.employer_country,j.india_eligibility_state,j.timezone_eligibility_state,j.eligibility_evidence_json,j.salary_min,j.salary_max,j.salary_currency,j.salary_period,j.source_url,j.apply_url,j.source_published_at,j.source_updated_at,j.first_seen_at,j.last_seen_at,j.last_verified_at,j.valid_through,j.availability,j.display_status,j.trust_hold,j.renewal_hold,j.source_metadata_json,j.employment_type,p.slug AS provider,p.enabled AS policy_enabled,p.emergency_hold,p.requires_attribution,p.allow_jobposting_schema,p.allow_resyndication,p.terms_reviewed_at,p.terms_evidence_ref,p.policy_version,p.policy_url FROM jobs j JOIN source_policies p ON p.id=j.source_policy_id WHERE j.origin='provider' AND j.display_status='visible' AND j.availability='active' AND j.trust_hold=0 AND j.renewal_hold=0 AND p.enabled=1 AND p.emergency_hold=0 AND j.last_verified_at>=? AND j.last_verified_at<=? AND (j.valid_through IS NULL OR j.valid_through>?) ORDER BY j.last_seen_at DESC,j.id LIMIT 10001";
     public static function shadow(PDO $pdo,array $permitted,int $now):array {
         // Only aggregate row counts, never emit job records or evidence contents from this CLI boundary.
@@ -168,7 +167,7 @@ final class Catalogue
         $meta=json_decode((string)($r['source_metadata_json']??''),true);
         // No imported legacy snapshot or fixture may qualify. Missing provenance is unknown.
         if(!is_array($meta)||($meta['fixture_only']??null)!==false||($meta['migration_only']??false)!==false)return null;
-        $j=$r;$j['source_policy_id']='provider_'.$p.'_source_link_only';$j['id']='provider:'.$p.':'.($p==='himalayas'?hash('sha256',$id):$id);
+        $j=$r;$j['provider_contract']=$meta['normalized']['provider_contract']??null;$j['source_policy_id']='provider_'.$p.'_source_link_only';$j['id']='provider:'.$p.':'.($p==='himalayas'?hash('sha256',$id):$id);
         foreach(['source_published_at','source_updated_at','first_seen_at','last_seen_at','last_verified_at','valid_through'] as $key){$j[$key]=$utc($r[$key]??null);if(($r[$key]??null)!==null&&(!self::exactUtc($j[$key])))return null;}
         $j['description']=$r['description_sanitized']??'';$j['location_eligibility']=$r['india_eligibility_state']??'unknown';$j['time_zone_eligibility']=$r['timezone_eligibility_state']??'unknown';
         $j['eligibility_evidence']=json_decode((string)($r['eligibility_evidence_json']??''),true)?:[];

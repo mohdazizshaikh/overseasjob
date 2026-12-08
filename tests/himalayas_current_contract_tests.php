@@ -52,5 +52,5 @@ $review=HimalayasFeed::refreshDetails($jobs,function($url)use(&$calls){if(++$cal
 currentCheck('Successful close survives later transient status failure',$review['checked']===1&&$review['errors']===1&&count(array_filter($review['rows'],fn($r)=>$r['availability']==='closed'))===1);
 currentCheck('Fixture rows do not trigger status calls',HimalayasFeed::refreshDetails([$job['id']=>array_replace($job,['from_fixture'=>true])],fn($url)=>throw new RuntimeException('must not call'),$now)['errors']===0);
 $source=file_get_contents(dirname(__DIR__).'/scripts/sync_jobs.php');
-currentCheck('Bounded Himalayas JSON worker withholds qualifying observation',str_contains($source,"if(\$fixture===null&&\$provider==='jobicy')")&&str_contains($source,'withheld_until_sql_runtime_and_scheduled_acceptance'));
+currentCheck('SQL worker withholds qualifying observation until scheduled acceptance',str_contains($source,"'qualifying_observation'=>false")&&str_contains($source,'withheld_until_scheduled_acceptance')&&!str_contains($source,'newLiveObservation'));
 echo "$count current provider contract checks passed. No upstream calls.\n";

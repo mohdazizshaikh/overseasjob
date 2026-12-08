@@ -52,4 +52,18 @@ with tempfile.TemporaryDirectory(prefix='oj-catalogue-http-') as td:
             check('Preview remains noindex and launch sitemap withheld','noindex,nofollow' in a[1] and get('/sitemap.xml')[0]==404)
         finally:
             server.terminate();server.wait(timeout=5)
+        # With synthetic source permission and existing healthy legacy cache, an explicit
+        # SQL configuration failure must never fall back to that cache.
+        approval.write_text(json.dumps({'schema_version':1,'provider':'jobicy','reviewed_at':day,'terms_url':policy['terms_url'],'reviewer_role':'owner','scope':'source_linked_listing_only','approved_for_single_source_display':True,'review_notes':'SYNTHETIC test assertion, never real owner approval or legal evidence.'}));approval.chmod(0o600)
+        env.update(OJ_JOB_STORE='master',OJ_MASTER_DB='invalid')
+        server=subprocess.Popen(['php','-S',f'127.0.0.1:{port}','-t',str(r/'public'),str(r/'public/router.php')],env=env,stdout=log,stderr=log,cwd=r)
+        try:
+            for _ in range(30):
+                try:get('/jobs');break
+                except OSError:time.sleep(.1)
+            a=get('/jobs');check('Explicit SQL failure hides healthy JSON cache and explains outage',a[0]==200 and '0 visible results' in a[1] and 'Job catalogue temporarily unavailable' in a[1] and 'Synthetic role' not in a[1])
+            check('SQL failure cannot reveal legacy job detail',get('/jobs/jobicy/2/view')[0]==404)
+            check('Career tools remain accessible on SQL failure',get('/tools/salary-savings')[0]==200)
+        finally:
+            server.terminate();server.wait(timeout=5)
 print(f'{count} real local HTTP checks passed; all data synthetic and destroyed.')

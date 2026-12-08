@@ -6,8 +6,8 @@
   "state": "NOT_DEPLOYED_NOT_PRODUCTION_READY",
   "public_launch_ready": false,
   "local_regression": {
-    "status": "TARGETED_EXACT_CHANGED_FILE_TESTS_ONLY",
-    "tests": "112 PHP + 14 transport + 30 current-provider synthetic + 29 permission tests; isolated Apache MIME, private-path and rewrite checks. Whole-tree CI and native/host acceptance not asserted."
+    "status": "TARGETED_LOCAL_TESTS_ONLY_BEFORE_CI",
+    "tests": "17 new mapping, 112 PHP, 14 transport and 30 current-provider checks; native SQL and complete application CI pending at commit creation."
   },
   "canonical_documentation": {
     "status": "EXACT_FOUNDER_V141_ZIP_IMPORTED__CI_VALIDATION_PENDING",
@@ -35,13 +35,13 @@
   "hostinger_staging_verified": false,
   "browser_e2e_verified": false,
   "real_job_feed_verified": false,
-  "developer_notes": "Recovered application v0.9.37 local candidate: v1.5 tools/workspace, held master migration, shared provider catalogue and native read-only shadow. Original 0.31.0 lineage, master native writes/reads and changed-code browser acceptance remain unresolved; no public SQL cutover. 2026-12-09: R01 MIME and R05–R07 bounded current Himalayas adapter/closure partial implementation. SQL runtime, native migration, real cron and launch acceptance remain blocked; see docs/PROVIDER_CONTRACT_DELTA_20261208.md.",
-  "file_count_excluding_manifest": 212,
+  "developer_notes": "Recovered application v0.9.37 local candidate: v1.5 tools/workspace, held master migration, shared provider catalogue and native read-only shadow. Original 0.31.0 lineage, master native writes/reads and changed-code browser acceptance remain unresolved; no public SQL cutover. 2026-12-09: R01 MIME and R05–R07 bounded current Himalayas adapter/closure partial implementation. SQL runtime, native migration, real cron and launch acceptance remain blocked; see docs/PROVIDER_CONTRACT_DELTA_20261208.md. 2026-12-09: R03/R04 explicit master-provider SQL transaction and read runtime, synthetic native test, no live source or launch activation.",
+  "file_count_excluding_manifest": 216,
   "files": [
     {
       "path": ".env.example",
-      "bytes": 2028,
-      "sha256": "581930b1e8cb214e76636f7dbf16fe504e2d9f3b83208c075848665c2ee565dd"
+      "bytes": 2311,
+      "sha256": "31890a3ccdff8f0e21156742ab03cdb66ea5c14f25187d65922271ac0616a777"
     },
     {
       "path": ".github/workflows/ci.yml",
@@ -329,6 +329,11 @@
       "sha256": "9cccd0f02c62a5345348f69184d1dc04b5b2521b127f342390851c1af94bd117"
     },
     {
+      "path": "docs/MASTER_SQL_RUNTIME_DELTA_20261209.md",
+      "bytes": 2078,
+      "sha256": "ab35de32fde9ce58141f3f228f7da132279b67a8b6ce618589bf756eff908744"
+    },
+    {
       "path": "docs/OPENAPI_HIMALAYAS_CORRECTION_V094.md",
       "bytes": 5526,
       "sha256": "b0b182ef24f2f3641f8eccb08fec897384fd86f83c66da821f35145d068139c8"
@@ -540,8 +545,8 @@
     },
     {
       "path": "public/index.php",
-      "bytes": 103340,
-      "sha256": "397361a00b8b7a3c467105205c190dae8251f542e21926bfae43b8e5ac1d58e7"
+      "bytes": 104105,
+      "sha256": "684624342548608ad94143d3aeca603e7871693831f07e71783b3429c683f4c7"
     },
     {
       "path": "public/router.php",
@@ -670,8 +675,8 @@
     },
     {
       "path": "scripts/sync_jobs.php",
-      "bytes": 9170,
-      "sha256": "16ec7aa079afc057d2aff22fbbfad2f13aa2cdf768b00ee1adfa3f788d86e938"
+      "bytes": 7821,
+      "sha256": "2e036241d25cf103546dac7762c66f432164f031e5d308510e9434c4932a8520"
     },
     {
       "path": "scripts/theme_collision_audit.php",
@@ -700,8 +705,8 @@
     },
     {
       "path": "src/Catalogue.php",
-      "bytes": 15767,
-      "sha256": "a8e7866231f52111425fdf8fba03a3217a0df1923bfdc1ebd031d559d88348d4"
+      "bytes": 15885,
+      "sha256": "d7f55a7bdc335d0ad5243d163711d1cc9d874cb6e482e93afab8f1a9e96945e1"
     },
     {
       "path": "src/Countries.php",
@@ -757,6 +762,11 @@
       "path": "src/MasterDatabase.php",
       "bytes": 10884,
       "sha256": "d46f1d7ba8ff9c02976c7e75f0f79999e59a9471a9874397b8e3a7a20bf0a309"
+    },
+    {
+      "path": "src/MasterJobStore.php",
+      "bytes": 16565,
+      "sha256": "edfb4e0c68711a139e48f52c21692175132df708126220c0994efb975ed07aaf"
     },
     {
       "path": "src/OpsSnapshot.php",
@@ -890,8 +900,8 @@
     },
     {
       "path": "tests/catalogue_http_tests.py",
-      "bytes": 6281,
-      "sha256": "2557a28ee0afdf41a71d3c2d122f61ecdc1870670dcf40c4951682d3bb1d7ea1"
+      "bytes": 7637,
+      "sha256": "1e9744f0c40b56a1557d19fae1660ec048a3ee08279b51955e59f3f329cd4113"
     },
     {
       "path": "tests/catalogue_integration_tests.php",
@@ -935,8 +945,8 @@
     },
     {
       "path": "tests/himalayas_current_contract_tests.php",
-      "bytes": 7111,
-      "sha256": "032cef9079dc04af629a154eed63c0bf3ead35df73e8e3a540c6f8a332d4a4ca"
+      "bytes": 7136,
+      "sha256": "840b0c69ce3eb437e2ad6b6d26364a174ecec0ba471eef6a053a5ecb0684575c"
     },
     {
       "path": "tests/hostinger_bundle_tests.py",
@@ -1014,14 +1024,24 @@
       "sha256": "96998aa1d78de1808ce7a09a31dd83f5f3171ef0ec79d2f59865c2f9cf37d31e"
     },
     {
+      "path": "tests/master_runtime_mapping_tests.php",
+      "bytes": 3724,
+      "sha256": "ff6b1d3d94bab6851bf2464b03a367d8d2cfe791a99ac4468bab1fe4c1fa4ec1"
+    },
+    {
+      "path": "tests/master_runtime_native.php",
+      "bytes": 6990,
+      "sha256": "df8208ef587d83df2a420579305f07ba4c3400573d7ef4fe536a096723f9293e"
+    },
+    {
       "path": "tests/module_register_tests.php",
       "bytes": 2484,
       "sha256": "a0f8d732227729f7b3b91886edf760e4404b6d454a2764a041ed61040854ddba"
     },
     {
       "path": "tests/mysql_integration_tests.php",
-      "bytes": 12166,
-      "sha256": "06aef529f7ee56c36bf55a55853d33725b64c112ec354c0593659c9d0d0e8141"
+      "bytes": 12249,
+      "sha256": "bfcf13a286ccc5c5058083ec81aa069ef1f13de59fb86346ec8d41551da3b675"
     },
     {
       "path": "tests/new_tools_tests.mjs",
@@ -1075,8 +1095,8 @@
     },
     {
       "path": "tests/run.sh",
-      "bytes": 2844,
-      "sha256": "b82421b287445c11f64a021a7a3746d6d6d2536fe16a05a631332fcaa8434192"
+      "bytes": 2895,
+      "sha256": "7d1443cea90b7589d66f45a8bdd2d1ce52dc7ad74da1c26974b1c40ca3ed4f9d"
     },
     {
       "path": "tests/shared_host_layout_tests.php",

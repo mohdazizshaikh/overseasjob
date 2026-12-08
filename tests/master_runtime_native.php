@@ -1,0 +1,51 @@
+<?php
+declare(strict_types=1);
+/** Included only by disposable GitHub Actions mysql-pilot-integration. No source calls. */
+if(PHP_SAPI!=='cli'||getenv('GITHUB_ACTIONS')!=='true'||getenv('OJ_MYSQL_INTEGRATION')!=='1'||!isset($pdo)||$pdo->query('SELECT DATABASE()')->fetchColumn()!=='oj_test')throw new RuntimeException('Disposable CI database required');
+require_once dirname(__DIR__).'/src/MasterDatabase.php';
+require_once dirname(__DIR__).'/src/MasterJobStore.php';
+require_once dirname(__DIR__).'/src/HimalayasFeed.php';
+$pdo->exec('CREATE DATABASE oj_master_ci CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+$masterPdo=new PDO('mysql:host=127.0.0.1;dbname=oj_master_ci;charset=utf8mb4',(string)getenv('PARTNER_DB_USER'),(string)getenv('PARTNER_DB_PASSWORD'),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
+foreach(MasterDatabase::statements((string)file_get_contents(dirname(__DIR__).'/database/master/overseasjob_core_v15.sql')) as $statement)$masterPdo->exec($statement);
+checkDb((int)$masterPdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND ENGINE='InnoDB'")->fetchColumn()===23,'Exact v1.5 master schema installed in separate disposable MySQL');
+foreach(['OJ_JOB_STORE'=>'master','OJ_MASTER_DB'=>'oj_master_ci','OJ_MASTER_HOST'=>'127.0.0.1','OJ_MASTER_USER'=>(string)getenv('PARTNER_DB_USER'),'OJ_MASTER_PASSWORD'=>(string)getenv('PARTNER_DB_PASSWORD'),'SOURCE_LIVE_SYNC_ENABLED'=>'1','SOURCE_HIMALAYAS_RIGHTS_REVIEWED'=>'1'] as $k=>$v)putenv($k.'='.$v);
+$root=sys_get_temp_dir().'/oj-master-native-'.bin2hex(random_bytes(8));mkdir($root,0700);mkdir($root.'/config',0700);mkdir($root.'/storage',0700);mkdir($root.'/storage/provider_rights',0700);
+try{
+    $now=time();$day=gmdate('Y-m-d',$now);$at=gmdate('Y-m-d H:i:s',$now);
+    $policy=['enabled'=>true,'checked_at'=>$day,'terms_url'=>'https://himalayas.app/terms','canonical_source_required'=>true,'allow_resyndication'=>false,'allow_jobposting_schema'=>false];
+    file_put_contents($root.'/config/provider_policy.json',json_encode(['himalayas'=>$policy],JSON_THROW_ON_ERROR));
+    $approval=$root.'/storage/provider_rights/himalayas.json';file_put_contents($approval,json_encode(['schema_version'=>1,'provider'=>'himalayas','reviewed_at'=>$day,'terms_url'=>$policy['terms_url'],'reviewer_role'=>'owner','scope'=>'source_linked_listing_only','approved_for_single_source_display'=>true,'review_notes'=>'Synthetic isolated CI test approval only, no legal permission or live source use.'],JSON_THROW_ON_ERROR));chmod($approval,0600);
+    $proof=MasterJobStore::proof($root,'himalayas',$now);
+    $q=$masterPdo->prepare("INSERT INTO source_policies(slug,policy_url,terms_reviewed_at,enabled,apply_field,created_at,updated_at,policy_version,terms_evidence_ref,emergency_hold) VALUES ('himalayas',?,?,1,'applicationLink',?,?,?,?,0)");$q->execute([$proof['url'],$at,$at,$at,$proof['version'],$proof['evidence']]);
+    $store=MasterJobStore::connect($root);$permitted=['himalayas'=>true];$summary=['provider'=>'himalayas','from_fixture'=>false,'raw_fetched'=>1];
+    $raw=['title'=>'Synthetic SQL role','guid'=>'https://himalayas.app/companies/sample/jobs/sql-role','applicationLink'=>'https://example.com/apply?a=1','companyName'=>'Synthetic','locationRestrictions'=>[],'timezoneRestrictions'=>[],'pubDate'=>$now-60,'expiryDate'=>$now+3600];
+    $job=HimalayasFeed::normalize($raw,$now);$id=$job['id'];$snapshot=$store->snapshot('himalayas',$now);$rows=[$id=>$job];
+    $receipt=$store->persist('himalayas',$snapshot,$rows,$summary,$now);
+    checkDb($receipt['inserted']===1&&(int)$masterPdo->query('SELECT COUNT(*) FROM sync_runs')->fetchColumn()===1,'SQL job and sync receipt committed together');
+    $public=$store->catalogue($permitted,$now);checkDb(count($public)===1&&$public[0]['id']===$id&&$public[0]['apply_url']===$raw['applicationLink'],'Actual master catalogue preserves source identity and Apply');
+    checkDb($store->persist('himalayas',$snapshot,$rows,$summary,$now)['replay']===true&&(int)$masterPdo->query('SELECT COUNT(*) FROM jobs')->fetchColumn()===1,'Exact generation replay idempotent');
+    $snapshot=$store->snapshot('himalayas',$now);$second=HimalayasFeed::normalize(array_replace($raw,['guid'=>'https://himalayas.app/companies/sample/jobs/second']),$now);$bad=array_replace($second,['id'=>'bad']);
+    try{$store->persist('himalayas',$snapshot,[$second['id']=>$second,'bad'=>$bad],$summary,$now);$failed=false;}catch(RuntimeException){$failed=true;}
+    checkDb($failed&&(int)$masterPdo->query('SELECT COUNT(*) FROM jobs')->fetchColumn()===1&&(int)$masterPdo->query('SELECT COUNT(*) FROM sync_runs')->fetchColumn()===1,'Invalid later row rolls back earlier write and receipt');
+    $masterPdo->exec('UPDATE jobs SET revision=revision+1');
+    try{$store->persist('himalayas',$snapshot,[$second['id']=>$second],$summary,$now);$failed=false;}catch(RuntimeException){$failed=true;}
+    checkDb($failed,'Stale snapshot rejected after concurrent mutation');
+    $snapshot=$store->snapshot('himalayas',$now);$closed=HimalayasFeed::reconcile($snapshot['rows'][$id],['status'=>410,'body'=>''],$now);
+    $store->persist('himalayas',$snapshot,[$id=>$closed],$summary,$now);
+    checkDb($store->catalogue($permitted,$now)===[]&&$masterPdo->query('SELECT availability FROM jobs')->fetchColumn()==='closed','410 closure removes SQL catalogue row');
+    checkDb((int)$masterPdo->query("SELECT COUNT(*) FROM job_status_audit WHERE to_status='closed:hidden'")->fetchColumn()===1,'Closure transition audited');
+    $snapshot=$store->snapshot('himalayas',$now);$store->persist('himalayas',$snapshot,[$id=>$job],$summary,$now);
+    checkDb($store->catalogue($permitted,$now)===[],'Stale browse cannot resurrect SQL closed row');
+    $snapshot=$store->snapshot('himalayas',$now);$store->persist('himalayas',$snapshot,[$second['id']=>$second],$summary,$now);
+    file_put_contents($root.'/storage/quarantine.json',json_encode([$second['id']=>['held'=>true]],JSON_THROW_ON_ERROR));
+    checkDb($store->catalogue($permitted,$now)===[],'Legacy moderation hold still suppresses SQL catalogue');unlink($root.'/storage/quarantine.json');
+    $masterPdo->exec('UPDATE source_policies SET hold_generation=hold_generation+1');
+    checkDb($store->catalogue($permitted,$now)===[],'Old generation hidden after policy revision');
+    unlink($approval);try{$store->catalogue($permitted,$now);$failed=false;}catch(RuntimeException){$failed=true;}
+    checkDb($failed,'Revoked private approval fails closed');
+    checkDb((int)$masterPdo->query('SELECT COUNT(*) FROM source_observations')->fetchColumn()===0,'Synthetic transactions never count as source observations');
+}finally{
+    foreach([$root.'/storage/quarantine.json',$root.'/storage/provider_rights/himalayas.json',$root.'/config/provider_policy.json'] as $file)if(is_file($file))unlink($file);
+    rmdir($root.'/storage/provider_rights');rmdir($root.'/storage');rmdir($root.'/config');rmdir($root);
+}

@@ -4,6 +4,7 @@ ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 find "$ROOT/public" "$ROOT/src" "$ROOT/scripts" -type f -name '*.php' -print | while IFS= read -r file; do php -l "$file" | grep -q 'No syntax errors'; done
 php "$ROOT/tests/php_tests.php"
 php "$ROOT/tests/master_database_tests.php"
+php "$ROOT/tests/master_runtime_mapping_tests.php"
 php "$ROOT/tests/catalogue_integration_tests.php"
 python3 "$ROOT/tests/catalogue_http_tests.py"
 php "$ROOT/tests/provider_http_tests.php"

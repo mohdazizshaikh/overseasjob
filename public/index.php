@@ -88,7 +88,15 @@ foreach(['jobicy','himalayas'] as $provider){
     if(SourcePermissionGate::publicDisplayAllowed($root,$provider,$config,$sourceFlags,time()))
         $displayPermitted[$provider]=true;
 }
-$jobs=Catalogue::fromCache($root.'/storage/jobs.json',$displayPermitted,time());
+$catalogueUnavailable=false;$jobs=[];$storeMode=(string)getenv('OJ_JOB_STORE');
+if($storeMode==='master'){
+    if($displayPermitted){
+        try{require_once $root.'/src/MasterJobStore.php';$jobs=MasterJobStore::connect($root)->catalogue($displayPermitted,time());}
+        catch(Throwable){$catalogueUnavailable=true;}// No JSON fallback in SQL mode.
+    }
+}elseif(in_array($storeMode,['','legacy_preview'],true)&&getenv('RELEASE_READY')!=='1'){
+    $jobs=Catalogue::fromCache($root.'/storage/jobs.json',$displayPermitted,time());
+}else{$catalogueUnavailable=true;}
 $duplicateHints=Catalogue::duplicateHints($jobs);
 $directJobs=[];
 if(EmployerReview::publicEnabled() && Launch::allowed($root)){
@@ -239,6 +247,7 @@ if($path==='/jobs'){
  $f=Catalogue::filters($_GET);$result=Catalogue::search($jobs,$directJobs,$f);
  frameStart('Browse source-linked jobs',!empty($_GET));
  heading('Job discovery','Find your next opportunity','Search real imported jobs. Eligibility is displayed only when the source gives evidence.');
+ if($catalogueUnavailable)echo '<section class="section section-tight"><div class="container"><p role="status" class="notice">Job catalogue temporarily unavailable. Existing data has not been replaced by an unverified cache. Career tools remain available.</p></div></section>';
  echo '<section class="section section-tight"><div class="container"><form class="filter-form" action="/jobs" method="get"><label>Role or company<input type="search" name="q" maxlength="100" value="'.h($f['q']).'" placeholder="e.g. IT Support"></label><label>Work path<select name="path">';
  foreach(['all'=>'All visible jobs','remote_from_india'=>'Remote: location + timezone confirmed','remote_other'=>'Remote: restricted / unknown','onsite_abroad'=>'On-site overseas (evidence required)'] as $k=>$v)echo '<option value="'.$k.'"'.($k===$f['path']?' selected':'').'>'.$v.'</option>';
  echo '</select></label><label>Work country (ISO code)<input name="country" maxlength="2" pattern="[A-Za-z]{2}" value="'.h($f['country']==='invalid'?'':$f['country']).'" placeholder="Any"></label><label>Source<select name="source">';

@@ -33,6 +33,12 @@ if (!$fixture && strtotime((string)($policy['checked_at']??'')) < time()-30*8640
 $lock=fopen($base.'/storage/sync.lock','c');
 if(!$lock||!flock($lock,LOCK_EX|LOCK_NB)){fwrite(STDERR,"Concurrent sync blocked\n");exit(4);}
 try {
+    $store=null;$snapshot=null;
+    if($fixture===null){
+        require_once $base.'/src/MasterJobStore.php';
+        if(!MasterJobStore::enabled())throw new RuntimeException('Master SQL runtime required for live ingestion');
+        $store=MasterJobStore::connect($base);$snapshot=$store->snapshot($provider,time());
+    }
     $payloads=[]; $indiaPages=0;
     // A recent-window Jobicy feed is never a full source inventory.
     $partial=($provider==='jobicy');
@@ -67,11 +73,13 @@ try {
     }
     if(!$new)throw new RuntimeException('Zero valid listings: preserve last good snapshot');
     if(count($new)<3 && !$fixture)throw new RuntimeException('Suspicious provider dataset size: snapshot preserved');
-    $file=$base.'/storage/'.($fixture!==null?'fixture_jobs.json':'jobs.json');
-    $old=is_file($file)?json_decode((string)file_get_contents($file),true):null;
-    if(is_file($file)&&!is_array($old))throw new RuntimeException('Existing cache corrupt: refusing overwrite');
-    $existing=[];
-    foreach (($old['jobs']??[]) as $job)if(is_array($job)&&isset($job['id']))$existing[$job['id']]=$job;
+    $file=$base.'/storage/fixture_jobs.json';
+    $old=null;$existing=$snapshot['rows']??[];
+    if($fixture!==null){
+        $old=is_file($file)?json_decode((string)file_get_contents($file),true):null;
+        if(is_file($file)&&!is_array($old))throw new RuntimeException('Existing fixture cache corrupt: refusing overwrite');
+        foreach (($old['jobs']??[]) as $job)if(is_array($job)&&isset($job['id']))$existing[$job['id']]=$job;
+    }
     $updated=0;
     foreach($new as $id=>$job){
         if(isset($existing[$id])){
@@ -89,7 +97,7 @@ try {
     }
     // Missing from a bounded feed does NOT imply closed. Retention is visibility-limited by 72h freshness.
     $now=time();
-    $existing=array_filter($existing,static function($j)use($now){
+    if($fixture!==null)$existing=array_filter($existing,static function($j)use($now){
         return (strtotime($j['last_seen_at']??'')?:0)>$now-30*86400;
     });
     $summary=['provider'=>$provider,'success_at'=>gmdate('c'),'seen'=>count($new),
@@ -98,45 +106,23 @@ try {
         'updated'=>$updated,'from_fixture'=>$fixture!==null,
         'partial_provider_sample'=>$partial,
         'pagination_mode'=>$provider==='himalayas'?($fixture!==null?'historical_fixture':'opaque_cursor_bounded'):'bounded_recent_feed',
-        'status_checks'=>$statusChecked,'status_errors'=>$statusErrors,'india_search_pages'=>$indiaPages,'qualifying_observation'=>$provider==='jobicy'&&$fixture===null,'continuation_present'=>$sample['continuation_present']??null];
-    $oldStats=is_array($old['providers']??null)?$old['providers']:[];
-    $oldStats[$provider]=$summary;
-    $output=['synced_at'=>gmdate('c'),'providers'=>$oldStats,'jobs'=>array_values($existing)];
+        'status_checks'=>$statusChecked,'status_errors'=>$statusErrors,'india_search_pages'=>$indiaPages,'qualifying_observation'=>false,'continuation_present'=>$sample['continuation_present']??null];
     if($fixture===null){
-        $current=json_decode((string)file_get_contents($base.'/config/provider_policy.json'),true);
-        if(!SourcePermissionGate::publicDisplayAllowed($base,$provider,is_array($current)?$current:[],SourcePermissionGate::runtimeFlags(),time()))
-            throw new RuntimeException('Source approval withdrawn before publication');
-    }
-    $encoded=json_encode($output,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
-    if(count($existing)>10000||strlen($encoded)>16000000)throw new RuntimeException('Cache capacity exceeded');
-    $temp=tempnam($base.'/storage','jobs-');
-    if(!$temp)throw new RuntimeException('Cannot create cache temp file');
-    if(file_put_contents($temp,$encoded,LOCK_EX)===false)throw new RuntimeException('Cannot write cache');
-    chmod($temp,0600);
-    if(!rename($temp,$file))throw new RuntimeException('Atomic cache publish failed');
-    if($fixture===null&&$provider==='jobicy'){
-        // Record only an actually completed *live* sync, never fixture data or retroactive days.
-        // The schema makes local log shape auditable; it is not external source authentication.
-        $coverage=SourceCoverage::newLiveObservation($provider,$new,$invalid,$partial,
-            (string)($policy['checked_at']??''),time());
-        $written=file_put_contents($base.'/storage/coverage.ndjson',
-            json_encode($coverage,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES)."\n",
-            FILE_APPEND|LOCK_EX);
-        if($written===false)throw new RuntimeException('Published cache, but audit coverage log could not be written; source evidence incomplete');
-        $summary['coverage_logged_v2']=true;
-        // Role evidence is recorded ONLY after an authorised live source sync.
-        // Offline fixtures can never add any retrospective observation dates.
-        $roles=RoleCoverage::newLiveObservation($provider,array_values($new),
-            $rawFetched,$invalid,$duplicates,$rawApplyFailures,$partial,!$partial,
-            (string)($policy['checked_at']??''),time());
-        $roleWritten=file_put_contents($base.'/storage/role_coverage.ndjson',
-            json_encode($roles,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES)."\n",
-            FILE_APPEND|LOCK_EX);
-        if($roleWritten===false)throw new RuntimeException('Published cache, but role-cohort log unavailable; release evidence incomplete');
-        $summary['role_coverage_logged_v1']=true;
-    } elseif($fixture===null){
-        // Current bounded JSON sample is not a qualifying SQL/cron observation.
-        $summary['observation_status']='withheld_until_sql_runtime_and_scheduled_acceptance';
+        $summary['sql_receipt']=$store->persist($provider,$snapshot,$existing,$summary,$now);
+        $summary['observation_status']='withheld_until_scheduled_acceptance';
+    }else{
+        $oldStats=is_array($old['providers']??null)?$old['providers']:[];
+        $oldStats[$provider]=$summary;
+        $output=['synced_at'=>gmdate('c'),'providers'=>$oldStats,'jobs'=>array_values($existing)];
+        $encoded=json_encode($output,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+        if(count($existing)>10000||strlen($encoded)>16000000)throw new RuntimeException('Fixture cache capacity exceeded');
+        $temp=tempnam($base.'/storage','jobs-');
+        if(!$temp)throw new RuntimeException('Cannot create fixture cache temp file');
+        try{
+            if(file_put_contents($temp,$encoded,LOCK_EX)===false)throw new RuntimeException('Cannot write fixture cache');
+            chmod($temp,0600);
+            if(!rename($temp,$file))throw new RuntimeException('Atomic fixture cache publish failed');
+        }finally{if(is_file($temp))unlink($temp);}
     }
     echo json_encode($summary,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES)."\n";
-} catch(Throwable $e){fwrite(STDERR,"Sync failed safely: ".$e->getMessage()."\n");exit(1);}finally{flock($lock,LOCK_UN);fclose($lock);}
+} catch(Throwable $e){fwrite(STDERR,"Sync failed safely; no successful SQL generation claimed (".get_class($e).")\n");exit(1);}finally{flock($lock,LOCK_UN);fclose($lock);}
