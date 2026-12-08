@@ -25,6 +25,9 @@ final class MasterJobStore
         if(stripos((string)$pdo->query('SELECT VERSION()')->fetchColumn(),'MariaDB')!==false)$pdo->exec('SET SESSION check_constraint_checks=ON');
         return new self($pdo,$root);
     }
+    public function importLegacy(array $raw,string $expected,int $now):array {
+        require_once __DIR__.'/MasterLegacyImport.php';return MasterLegacyImport::apply($this->pdo,$raw,$expected,$now);
+    }
     public function moderation():MasterModeration {
         require_once __DIR__.'/MasterModeration.php';return new MasterModeration($this->pdo,$this->root.'/storage');
     }
@@ -172,7 +175,15 @@ final class MasterJobStore
                 if($trust||$renewal)$f['display_status']='held';elseif($f['availability']!=='active')$f['display_status']='hidden';
                 $f['trust_hold']=(int)$trust;$f['renewal_hold']=(int)$renewal;
                 $f['closed_at']=$f['availability']==='closed'?($prev['closed_at']??$at):null;
-                $f['source_metadata_json']=self::json(['fixture_only'=>false,'migration_only'=>false,'policy_generation'=>(string)$p['hold_generation'],'policy_version'=>$p['policy_version'],'normalized'=>$j]);
+                $meta=['fixture_only'=>false,'migration_only'=>false,'policy_generation'=>(string)$p['hold_generation'],'policy_version'=>$p['policy_version'],'normalized'=>$j];
+                if($prev){
+                    $previous=$prev['source_metadata_json']===null?[]:json_decode((string)$prev['source_metadata_json'],true,64,JSON_THROW_ON_ERROR);
+                    foreach(['migration_snapshot_sha256','legacy_record_sha256'] as $field)if(isset($previous[$field])){
+                        if(!is_string($previous[$field])||!preg_match('/^[a-f0-9]{64}$/D',$previous[$field]))throw new RuntimeException('Invalid migration provenance');
+                        $meta[$field]=$previous[$field];
+                    }
+                }
+                $f['source_metadata_json']=self::json($meta);
                 $f['content_hash']=self::digest(array_diff_key($f,array_flip(['first_seen_at','last_seen_at','last_verified_at','source_metadata_json','eligibility_evidence_json'])));
                 $f['updated_at']=$at;
                 if($prev){

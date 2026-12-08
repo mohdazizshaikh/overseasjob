@@ -10,16 +10,18 @@ final class Reports
     }
     public static function read(string $storage):array {
         $master=self::master($storage);if($master===null)return self::legacyRead($storage);
-        self::requireLegacyReconciled($storage);
+        self::requireLegacyReconciled($storage,$master);
         return $master->pending();
     }
-    private static function requireLegacyReconciled(string $storage):void {
-        foreach(self::legacyRead($storage) as $row)if(($row['state']??null)==='pending_review')throw new RuntimeException('Legacy report migration required');
+    private static function requireLegacyReconciled(string $storage,MasterModeration $master):void {
+        $rows=self::legacyRead($storage,$hash);
+        if($rows!==[]&&!$master->legacyReportsReconciled($hash))throw new RuntimeException('Legacy report migration required or snapshot changed');
     }
-    private static function legacyRead(string $storage):array
+    private static function legacyRead(string $storage,?string &$hash=null):array
     {
-        $file=$storage.'/reports.json';if(!is_file($file))return [];
-        $raw=file_get_contents($file);if($raw===false||strlen($raw)>300000)throw new RuntimeException('Report queue unavailable');
+        $file=$storage.'/reports.json';if(is_link($file))throw new RuntimeException('Unsafe report snapshot');if(!is_file($file))return [];
+        $raw=file_get_contents($file,false,null,0,300001);if($raw===false||strlen($raw)>300000)throw new RuntimeException('Report queue unavailable');
+        $hash=hash('sha256',$raw);
         $data=json_decode($raw,true);if(!is_array($data)||!array_is_list($data))throw new RuntimeException('Report queue corrupted');
         return $data;
     }
@@ -51,7 +53,7 @@ final class Reports
     }
     public static function submit(string $storage,string $id,string $reason,string $details,?string $ip=null,?string $secret=null):string
     {
-        if(($master=self::master($storage))!==null){self::requireLegacyReconciled($storage);return $master->submit($id,$reason,$details,$ip,$secret,time());}
+        if(($master=self::master($storage))!==null){self::requireLegacyReconciled($storage,$master);return $master->submit($id,$reason,$details,$ip,$secret,time());}
         if(!preg_match('/^(?:provider|direct):[A-Za-z0-9:._-]{2,160}$/',$id))throw new InvalidArgumentException('Provide a valid listing identifier');
         if(!in_array($reason,self::REASONS,true))throw new InvalidArgumentException('Select a valid reason');
         if(strlen($details)>2400)throw new InvalidArgumentException('Report details too long');

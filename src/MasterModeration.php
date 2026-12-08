@@ -50,6 +50,13 @@ final class MasterModeration
             return 'sql-report-'.$reportId;
         });
     }
+    public function legacyReportsReconciled(string $hash):bool {
+        if(!preg_match('/^[a-f0-9]{64}$/D',$hash))return false;
+        $rows=$this->pdo->query("SELECT detail_json FROM operational_audit WHERE event_code='legacy_master_import' ORDER BY id LIMIT 2")->fetchAll(PDO::FETCH_COLUMN);
+        if(count($rows)!==1)return false;
+        $receipt=json_decode($rows[0],true,64,JSON_THROW_ON_ERROR);
+        return ($receipt['hashes']['reports.json']??null)===$hash;
+    }
     public function pending():array {
         $q=$this->pdo->query("SELECT r.*,p.slug,j.provider_job_id FROM job_reports r JOIN jobs j ON j.id=r.job_id JOIN source_policies p ON p.id=j.source_policy_id WHERE j.origin='provider' AND r.status IN ('new','triage') ORDER BY r.id LIMIT 201");$rows=$q->fetchAll(PDO::FETCH_ASSOC);if(count($rows)>200)throw new RuntimeException('Report capacity exceeded');
         return array_map(static fn($r)=>['id'=>'sql-report-'.$r['id'],'job_id'=>self::route($r['slug'],$r['provider_job_id']),'reason'=>$r['report_type'],'details'=>$r['detail_sanitized']??'','at'=>$r['created_at'],'state'=>'pending_review'],$rows);

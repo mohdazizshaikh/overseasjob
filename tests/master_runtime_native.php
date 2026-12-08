@@ -128,3 +128,5 @@ try{
     foreach([$root.'/storage/quarantine.json',$root.'/storage/provider_rights/himalayas.json',$root.'/config/provider_policy.json'] as $file)if(is_file($file))unlink($file);
     rmdir($root.'/storage/provider_rights');rmdir($root.'/storage');rmdir($root.'/config');rmdir($root);
 }
+
+require __DIR__.'/master_legacy_native.php';
