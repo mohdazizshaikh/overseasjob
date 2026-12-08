@@ -40,6 +40,37 @@ try{
     $snapshot=$store->snapshot('himalayas',$now);$store->persist('himalayas',$snapshot,[$second['id']=>$second],$summary,$now);
     file_put_contents($root.'/storage/quarantine.json',json_encode([$second['id']=>['held'=>true]],JSON_THROW_ON_ERROR));
     checkDb($store->catalogue($permitted,$now)===[],'Legacy moderation hold still suppresses SQL catalogue');unlink($root.'/storage/quarantine.json');
+    // Actual Reports facade selects SQL, and owner decisions share the job transaction.
+    $moderation=$store->moderation();$client='192.0.2.1';$secret=str_repeat('s',40);
+    $beforeReport=$store->snapshot('himalayas',$now);
+    $rid=$moderation->submit($second['id'],'broken_apply','Synthetic broken link',$client,$secret,$now);
+    checkDb(str_starts_with($rid,'sql-report-')&&count(Reports::read($root.'/storage'))===1&&!is_file($root.'/storage/reports.json'),'Canonical SQL report is visible through actual facade without JSON fallback');
+    checkDb($masterPdo->query('SELECT report_type FROM job_reports')->fetchColumn()==='broken_link','Legacy form reason maps to canonical SQL enum');
+    checkDb(count($store->catalogue($permitted,$now))===1,'Anonymous report alone cannot take down a listing');
+    try{$moderation->submit('provider:jobicy:unknown','scam','Synthetic',$client,$secret,$now);$failed=false;}catch(InvalidArgumentException){$failed=true;}
+    checkDb($failed&&(int)$masterPdo->query('SELECT COUNT(*) FROM job_reports')->fetchColumn()===1,'Unknown job report fails without orphan row');
+    $moderation->decide($rid,'quarantine','Synthetic owner review',$now);
+    checkDb($store->catalogue($permitted,$now)===[]&&isset(Reports::quarantine($root.'/storage')[$second['id']])&&$masterPdo->query('SELECT status FROM job_reports')->fetchColumn()==='resolved','Owner quarantine atomically resolves report and hides SQL listing');
+    checkDb((int)$masterPdo->query("SELECT COUNT(*) FROM job_status_audit WHERE reason_code='report_quarantine'")->fetchColumn()===1&&(int)$masterPdo->query("SELECT COUNT(*) FROM operational_audit WHERE event_code='report_quarantine'")->fetchColumn()===1,'Native moderation has linked status and operational audit');
+    try{$moderation->decide($rid,'dismiss','Duplicate decision',$now);$failed=false;}catch(RuntimeException){$failed=true;}
+    checkDb($failed,'Repeated report decision rejected');
+    try{$store->persist('himalayas',$beforeReport,[$second['id']=>$second],$summary,$now);$failed=false;}catch(RuntimeException){$failed=true;}
+    checkDb($failed,'Stale ingestion snapshot cannot undo concurrent moderation hold');
+    $fresh=$store->snapshot('himalayas',$now);$store->persist('himalayas',$fresh,[$second['id']=>$second],$summary,$now);
+    checkDb($store->catalogue($permitted,$now)===[],'Fresh provider sync cannot clear trust hold');
+    $newReport=$moderation->submit($second['id'],'scam','Synthetic second report',$client,$secret,$now);
+    try{$moderation->reopen($second['id'],'Attempt with pending report',$now);$failed=false;}catch(RuntimeException){$failed=true;}
+    checkDb($failed,'Pending safety report prevents release');
+    $moderation->decide($newReport,'dismiss','Synthetic false positive',$now);
+    file_put_contents($root.'/storage/quarantine.json',json_encode([$second['id']=>['held'=>true]],JSON_THROW_ON_ERROR));
+    try{$moderation->reopen($second['id'],'Legacy hold exists',$now);$failed=false;}catch(RuntimeException){$failed=true;}
+    checkDb($failed,'Native release cannot clear an independent legacy hold');unlink($root.'/storage/quarantine.json');
+    $moderation->reopen($second['id'],'Synthetic review complete',$now);
+    checkDb($store->catalogue($permitted,$now)===[]&&!isset($moderation->holds()[$second['id']]),'Hold release does not republish without fresh provider validation');
+    for($i=0;$i<4;$i++)$moderation->submit($second['id'],'other','Synthetic rate fixture',$client,$secret,$now);
+    try{$moderation->submit($second['id'],'other','Seventh request',$client,$secret,$now);$failed=false;}catch(RuntimeException){$failed=true;}
+    checkDb($failed&&(int)$masterPdo->query('SELECT COUNT(*) FROM job_reports')->fetchColumn()===6,'SQL rate bucket rejects seventh request and failed orphan did not consume quota');
+    checkDb((int)$masterPdo->query('SELECT COUNT(*) FROM source_observations')->fetchColumn()===0,'Moderation does not create qualifying source observation');
     // Scheduler tests use a synthetic advancing clock and a second native DB connection.
     $tick=$now+86400;$scheduled=$store->scheduledSnapshot('himalayas',$tick);
     checkDb($scheduled['schedule']['due'],'Master scheduler is due after daily interval');

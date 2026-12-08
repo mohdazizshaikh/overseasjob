@@ -24,6 +24,9 @@ final class MasterJobStore
         if(stripos((string)$pdo->query('SELECT VERSION()')->fetchColumn(),'MariaDB')!==false)$pdo->exec('SET SESSION check_constraint_checks=ON');
         return new self($pdo,$root);
     }
+    public function moderation():MasterModeration {
+        require_once __DIR__.'/MasterModeration.php';return new MasterModeration($this->pdo,$this->root.'/storage');
+    }
     private static function json(mixed $value):string {return json_encode($value,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);}
     private static function digest(mixed $value):string {return hash('sha256',self::json($value));}
     /** Existing operator approval must bind exactly to SQL policy, never create rights here. */
@@ -44,7 +47,7 @@ final class MasterJobStore
     }
     private function holds():array {
         $file=$this->root.'/storage/quarantine.json';if(is_link($file)||(is_file($file)&&filesize($file)>1000000))throw new RuntimeException('Unsafe legacy quarantine');
-        return Reports::quarantine($this->root.'/storage');
+        return Reports::legacyQuarantine($this->root.'/storage');
     }
     private function rawRows(array $p,bool $lock=false):array {
         $q=$this->pdo->prepare("SELECT * FROM jobs WHERE origin='provider' AND source_policy_id=? ORDER BY id LIMIT 10001".($lock?' FOR UPDATE':''));$q->execute([$p['id']]);$rows=$q->fetchAll(PDO::FETCH_ASSOC);
