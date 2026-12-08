@@ -5,6 +5,9 @@ final class OwnerAuth
 {
     public static function configured():bool
     {
+        $mode=(string)getenv('OJ_JOB_STORE');
+        if($mode==='master'){require_once __DIR__.'/MasterOwnerAuth.php';return MasterOwnerAuth::configured();}
+        if(!in_array($mode,['','legacy_preview'],true))return false;
         $hash=getenv('OWNER_PASSWORD_HASH');$secret=getenv('OWNER_RATE_SECRET');
         return getenv('OWNER_PANEL_ENABLED')==='1'
             &&is_string($hash) && strlen($hash)>=50 && password_get_info($hash)['algo']!==null
@@ -70,11 +73,12 @@ final class OwnerAuth
     }
     public static function verifyPassword(string $password):bool
     {
-        if(!self::configured()||strlen($password)>1024)return false;
+        if(getenv('OJ_JOB_STORE')==='master'||!self::configured()||strlen($password)>1024)return false;
         return password_verify($password,(string)getenv('OWNER_PASSWORD_HASH'));
     }
     public static function active(array $session,int $now):bool
     {
+        if(getenv('OJ_JOB_STORE')==='master')return false;
         return ($session['owner_logged_in']??false)===true && is_int($session['owner_until']??null)&&$session['owner_until']>=$now;
     }
 }

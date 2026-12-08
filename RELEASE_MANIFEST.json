@@ -7,7 +7,7 @@
   "public_launch_ready": false,
   "local_regression": {
     "status": "TARGETED_LOCAL_TESTS_ONLY_BEFORE_CI",
-    "tests": "12 receipt mapping tests passed locally using available historical Jobs dependency. Integrated exact-source and native DB assertions pending CI."
+    "tests": "10 new owner contract checks and new class lint passed locally. Integrated controller and native owner checks await CI."
   },
   "canonical_documentation": {
     "status": "EXACT_FOUNDER_V141_ZIP_IMPORTED__CI_VALIDATION_PENDING",
@@ -35,13 +35,13 @@
   "hostinger_staging_verified": false,
   "browser_e2e_verified": false,
   "real_job_feed_verified": false,
-  "developer_notes": "Recovered application v0.9.37 local candidate: v1.5 tools/workspace, held master migration, shared provider catalogue and native read-only shadow. Original 0.31.0 lineage, master native writes/reads and changed-code browser acceptance remain unresolved; no public SQL cutover. 2026-12-09: R01 MIME and R05–R07 bounded current Himalayas adapter/closure partial implementation. SQL runtime, native migration, real cron and launch acceptance remain blocked; see docs/PROVIDER_CONTRACT_DELTA_20261208.md. 2026-12-09: R03/R04 explicit master-provider SQL transaction and read runtime, synthetic native test, no live source or launch activation. 2026-12-09: R04/R06/R08 durable cursor and retry deadlines in sync_runs, bounded daily/12-hour cadence and DB-level overlapping-run guard. No source activation, actual cron or observation; retention and lineage still pending. R12/R15 provider report intake, owner moderation and durable SQL hold integration. Legacy holds preserved; legacy pending complaints require migration; provider-only scope, no source activation or production approval. Retention and owner identity migration remain pending. R06/R15 digest-only rejected provider records linked to atomic successful/failed sync receipts, bounded invalid input, expired rate bucket cleanup. No raw rejected payload retention, no automatic deletion of reports/jobs/audits, no source activation or production approval. Full retention policy and legacy migration remain pending. R03/R04/R12 offline initial legacy provider-cache, report and quarantine migration into empty dedicated master; fingerprint binding, transactional held import, historical idempotent receipt, preserved migration provenance, exact legacy report snapshot gate. No real migration executed, no automatic hold release, no source activation or production approval. Operator must isolate target from other writers; employer/partner/owner and historical audit migration remain pending. R03/R12 legacy complaint reconciliation verifies current SQL row identity, normalized text, chronology and permitted status transitions against retained snapshot and import receipt; blocks moderation facade on missing or mismatched evidence. No hold release, real migration or source activation.",
-  "file_count_excluding_manifest": 228,
+  "developer_notes": "Recovered application v0.9.37 local candidate: v1.5 tools/workspace, held master migration, shared provider catalogue and native read-only shadow. Original 0.31.0 lineage, master native writes/reads and changed-code browser acceptance remain unresolved; no public SQL cutover. 2026-12-09: R01 MIME and R05–R07 bounded current Himalayas adapter/closure partial implementation. SQL runtime, native migration, real cron and launch acceptance remain blocked; see docs/PROVIDER_CONTRACT_DELTA_20261208.md. 2026-12-09: R03/R04 explicit master-provider SQL transaction and read runtime, synthetic native test, no live source or launch activation. 2026-12-09: R04/R06/R08 durable cursor and retry deadlines in sync_runs, bounded daily/12-hour cadence and DB-level overlapping-run guard. No source activation, actual cron or observation; retention and lineage still pending. R12/R15 provider report intake, owner moderation and durable SQL hold integration. Legacy holds preserved; legacy pending complaints require migration; provider-only scope, no source activation or production approval. Retention and owner identity migration remain pending. R06/R15 digest-only rejected provider records linked to atomic successful/failed sync receipts, bounded invalid input, expired rate bucket cleanup. No raw rejected payload retention, no automatic deletion of reports/jobs/audits, no source activation or production approval. Full retention policy and legacy migration remain pending. R03/R04/R12 offline initial legacy provider-cache, report and quarantine migration into empty dedicated master; fingerprint binding, transactional held import, historical idempotent receipt, preserved migration provenance, exact legacy report snapshot gate. No real migration executed, no automatic hold release, no source activation or production approval. Operator must isolate target from other writers; employer/partner/owner and historical audit migration remain pending. R03/R12 legacy complaint reconciliation verifies current SQL row identity, normalized text, chronology and permitted status transitions against retained snapshot and import receipt; blocks moderation facade on missing or mismatched evidence. No hold release, real migration or source activation. R12/R15 explicit SQL owner account/session authentication, hashed credential-bound token, native login rate caps, expiry and logout revocation. Legacy environment credential and session flag rejected in master mode. No account provisioning or activation; transactional authorization for in-flight moderation and full owner identity migration pending.",
+  "file_count_excluding_manifest": 230,
   "files": [
     {
       "path": ".env.example",
-      "bytes": 2311,
-      "sha256": "31890a3ccdff8f0e21156742ab03cdb66ea5c14f25187d65922271ac0616a777"
+      "bytes": 2429,
+      "sha256": "28a714e992bb792c22cdb16155eb5843fa56e26038765596316ca2272030d821"
     },
     {
       "path": ".github/workflows/ci.yml",
@@ -545,8 +545,8 @@
     },
     {
       "path": "public/index.php",
-      "bytes": 104105,
-      "sha256": "684624342548608ad94143d3aeca603e7871693831f07e71783b3429c683f4c7"
+      "bytes": 105699,
+      "sha256": "debdaecc818a5a2515eaf1f171a5d02b5430667f34f8da87b47368203c1aefe3"
     },
     {
       "path": "public/router.php",
@@ -785,8 +785,8 @@
     },
     {
       "path": "src/MasterJobStore.php",
-      "bytes": 22318,
-      "sha256": "7bcdd84ece125f3e740839fcc7ded8de15bbb3b2f6d47fe8e87e2a4ba6bb9731"
+      "bytes": 22466,
+      "sha256": "9d0f6b85e0394681b09f763c61592c13848460d6200df47e28fed9bcbb61fee3"
     },
     {
       "path": "src/MasterLegacyImport.php",
@@ -799,14 +799,19 @@
       "sha256": "8e6a56fb92965b240e9e33ddf698c4e5150d79bcfa1bfeabd4ec6268fdf7727d"
     },
     {
+      "path": "src/MasterOwnerAuth.php",
+      "bytes": 5986,
+      "sha256": "df2cfaed6333f648c2fb96d6a79d05c2e77d9646c794c1db060018061ee06fca"
+    },
+    {
       "path": "src/OpsSnapshot.php",
       "bytes": 4195,
       "sha256": "f04ed33433f16fe3530b76be8b0e4041a85ba9046b4a5eb310f831be0a74fb6f"
     },
     {
       "path": "src/OwnerAuth.php",
-      "bytes": 4157,
-      "sha256": "0c6b45bfb3a7039b02b172176b81cc6a4b26cab7abc5fe816302a1692cdec69a"
+      "bytes": 4478,
+      "sha256": "a77e1d1e2147fc2e30ca6aef7dd258ba85bb790e162401113c1ea6e8fab98637"
     },
     {
       "path": "src/PartnerApi.php",
@@ -1084,14 +1089,19 @@
       "sha256": "2fa3bad04c07875757b06813e6d11b0763524cd838c57ca4958cf38b7203cb65"
     },
     {
+      "path": "tests/master_owner_tests.php",
+      "bytes": 1803,
+      "sha256": "b0e8a408bb5b96d33f240e40367dc7ed468f95557eb333837df9082e97d1f42a"
+    },
+    {
       "path": "tests/master_runtime_mapping_tests.php",
       "bytes": 3724,
       "sha256": "ff6b1d3d94bab6851bf2464b03a367d8d2cfe791a99ac4468bab1fe4c1fa4ec1"
     },
     {
       "path": "tests/master_runtime_native.php",
-      "bytes": 16978,
-      "sha256": "ecf2400a434af2d2cb0c4137cd2254ccda7b115863bbb04f2a30b837fdc72539"
+      "bytes": 20915,
+      "sha256": "651c4c3db5b3869c45a3414593ce77722a35d795bacea6954d0874a844f90863"
     },
     {
       "path": "tests/module_register_tests.php",
@@ -1155,8 +1165,8 @@
     },
     {
       "path": "tests/run.sh",
-      "bytes": 3118,
-      "sha256": "ff42d4f8a7f6f872dbf27a93534299e1bfd11bfa049d0874d9e14cc4618abc12"
+      "bytes": 3159,
+      "sha256": "dbe8ae57c25e5f2c32767d8260d7d8b260ea9182862f70d656fc6a39f5a53ee9"
     },
     {
       "path": "tests/shared_host_layout_tests.php",

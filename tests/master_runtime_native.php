@@ -124,6 +124,36 @@ try{
     unlink($approval);try{$store->catalogue($permitted,$now);$failed=false;}catch(RuntimeException){$failed=true;}
     checkDb($failed,'Revoked private approval fails closed');
     checkDb((int)$masterPdo->query('SELECT COUNT(*) FROM source_observations')->fetchColumn()===0,'Synthetic transactions never count as source observations');
+    // Owner credentials are synthetic and confined to this disposable master database.
+    require_once dirname(__DIR__).'/src/OwnerAuth.php';
+    $ownerEnv=['OWNER_PANEL_ENABLED','OWNER_LOGIN_NAME','OWNER_RATE_SECRET','OWNER_PASSWORD_HASH'];$oldOwnerEnv=[];foreach($ownerEnv as $k)$oldOwnerEnv[$k]=getenv($k);
+    try{
+        putenv('OWNER_PANEL_ENABLED=1');putenv('OWNER_LOGIN_NAME=synthetic_owner');putenv('OWNER_RATE_SECRET='.str_repeat('s',40));putenv('OWNER_PASSWORD_HASH='.password_hash('legacy fixture secret',PASSWORD_DEFAULT));
+        $auth=$store->ownerAuth();$clock=intdiv(time(),900)*900+10;$secret='synthetic native owner password';$hash=password_hash($secret,PASSWORD_DEFAULT);
+        checkDb(OwnerAuth::configured()&&!OwnerAuth::verifyPassword('legacy fixture secret')&&!OwnerAuth::active(['owner_logged_in'=>true,'owner_until'=>$clock+100],$clock),'Master mode rejects legacy environment credential and session flag');
+        checkDb($auth->login($secret,'192.0.2.1',$clock)['status']==='denied','No automatic owner account provisioned');
+        $q=$masterPdo->prepare("INSERT INTO owner_accounts(login_name,password_hash,enabled,created_at) VALUES ('synthetic_owner',?,0,?)");$q->execute([$hash,gmdate('Y-m-d H:i:s',$clock)]);$ownerId=$masterPdo->lastInsertId();
+        checkDb($auth->login($secret,'192.0.2.1',$clock)['status']==='denied','Disabled SQL account cannot log in');
+        $masterPdo->exec('UPDATE owner_accounts SET enabled=1 WHERE id='.(int)$ownerId);
+        for($i=0;$i<5;$i++)checkDb($auth->login('wrong synthetic password','192.0.2.1',$clock)['status']==='denied','Invalid SQL owner credential denied');
+        checkDb($store->ownerAuth()->login($secret,'192.0.2.1',$clock)['status']==='limited','Persisted rate limit rejects correct password after five attempts');
+        $login=$auth->login($secret,'192.0.2.2',$clock);$session=['master_owner_token'=>$login['token']??''];
+        checkDb($login['status']==='ok'&&$auth->active($session,$clock),'Correct SQL owner credential issues active session');
+        $row=$masterPdo->query('SELECT secret_hash,expires_at FROM owner_sessions')->fetch(PDO::FETCH_ASSOC);
+        checkDb($row['secret_hash']!==$session['master_owner_token']&&$row['secret_hash']===MasterOwnerAuth::tokenHash($session['master_owner_token'],$hash,str_repeat('s',40)),'SQL persists credential-bound digest rather than raw token');
+        checkDb($auth->active($session,$clock+1199)&&!$auth->active($session,$clock+1200),'Fixed SQL expiry enforced at exact boundary');
+        checkDb(!$auth->active(['master_owner_token'=>str_repeat('0',64)],$clock),'Forged session token denied');
+        $masterPdo->exec('UPDATE owner_accounts SET enabled=0 WHERE id='.(int)$ownerId);
+        checkDb(!$auth->active($session,$clock),'Disabling SQL owner denies existing session');
+        $masterPdo->exec('UPDATE owner_accounts SET enabled=1 WHERE id='.(int)$ownerId);
+        $auth->logout($session,$clock+1);
+        checkDb(!$auth->active($session,$clock+1)&&(int)$masterPdo->query("SELECT COUNT(*) FROM operational_audit WHERE event_code='owner_session_logout'")->fetchColumn()===1,'Logout revokes session with native audit');
+        $next=$auth->login($secret,'192.0.2.3',$clock+2);$newSession=['master_owner_token'=>$next['token']??''];
+        $q=$masterPdo->prepare('UPDATE owner_accounts SET password_hash=? WHERE id=?');$q->execute([password_hash('rotated synthetic password',PASSWORD_DEFAULT),$ownerId]);
+        checkDb($next['status']==='ok'&&!$auth->active($newSession,$clock+2),'Password rotation invalidates existing credential-bound session');
+        putenv('OWNER_PANEL_ENABLED=0');checkDb(!$auth->active($newSession,$clock+2)&&$auth->login('rotated synthetic password','192.0.2.4',$clock+2)['status']==='denied','Global owner panel switch remains authoritative');
+    }finally{foreach($oldOwnerEnv as $k=>$v){if($v===false)putenv($k);else putenv($k.'='.$v);}}
+
 }finally{
     foreach([$root.'/storage/quarantine.json',$root.'/storage/provider_rights/himalayas.json',$root.'/config/provider_policy.json'] as $file)if(is_file($file))unlink($file);
     rmdir($root.'/storage/provider_rights');rmdir($root.'/storage');rmdir($root.'/config');rmdir($root);

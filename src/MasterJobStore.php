@@ -28,6 +28,9 @@ final class MasterJobStore
     public function importLegacy(array $raw,string $expected,int $now):array {
         require_once __DIR__.'/MasterLegacyImport.php';return MasterLegacyImport::apply($this->pdo,$raw,$expected,$now);
     }
+    public function ownerAuth():MasterOwnerAuth {
+        require_once __DIR__.'/MasterOwnerAuth.php';return new MasterOwnerAuth($this->pdo);
+    }
     public function moderation():MasterModeration {
         require_once __DIR__.'/MasterModeration.php';return new MasterModeration($this->pdo,$this->root.'/storage');
     }

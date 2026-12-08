@@ -135,7 +135,16 @@ if($path==='/owner'){
   if(!OwnerAuth::configured()||!OwnerAuth::secureRequest($_SERVER)){
       http_response_code(404);exit('Not found');
   }
-  session_name('oj_owner');ini_set('session.use_strict_mode','1');
+  $masterOwner=null;
+  if(getenv('OJ_JOB_STORE')==='master'){
+      try{require_once $root.'/src/MasterJobStore.php';$masterOwner=MasterJobStore::connect($root)->ownerAuth();}
+      catch(Throwable){http_response_code(503);exit('Owner service temporarily unavailable');}
+  }
+  $ownerActive=static function(array $session,int $now)use($masterOwner):bool{
+      if($masterOwner===null)return OwnerAuth::active($session,$now);
+      try{return $masterOwner->active($session,time());}catch(Throwable){return false;}
+  };
+  session_name('oj_owner');ini_set('session.use_strict_mode','1');ini_set('session.use_only_cookies','1');
   session_set_cookie_params(['lifetime'=>0,'path'=>'/owner','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
   session_start();
   if(!isset($_SESSION['csrf']))$_SESSION['csrf']=bin2hex(random_bytes(24));
@@ -145,10 +154,18 @@ if($path==='/owner'){
       if(!hash_equals((string)$_SESSION['csrf'],$token)){$error='Invalid session token. Reload the page.';http_response_code(400);}
       else{
           $action=(string)($_POST['action']??'');
-          if($action==='login'&&!OwnerAuth::active($_SESSION,$now)){
+          if($action==='login'&&!$ownerActive($_SESSION,$now)){
               $pass=(string)($_POST['password']??'');
               try{
-                  if(!OwnerAuth::mayAttempt($root.'/storage',(string)($_SERVER['REMOTE_ADDR']??''),$now)){$error='Too many attempts; try again later.';http_response_code(429);}
+                  if($masterOwner!==null){
+                      $login=$masterOwner->login($pass,(string)($_SERVER['REMOTE_ADDR']??''),$now);
+                      if($login['status']==='limited'){$error='Too many attempts; try again later.';http_response_code(429);}
+                      elseif($login['status']!=='ok'){$error='Sign-in unsuccessful.';http_response_code(401);}
+                      else{
+                          if(!session_regenerate_id(true)){$masterOwner->logout(['master_owner_token'=>$login['token']],$now);throw new RuntimeException('Session rotation failed');}
+                          $_SESSION=['csrf'=>bin2hex(random_bytes(24)),'master_owner_token'=>$login['token']];$notice='Authenticated owner session.';
+                      }
+                  }elseif(!OwnerAuth::mayAttempt($root.'/storage',(string)($_SERVER['REMOTE_ADDR']??''),$now)){$error='Too many attempts; try again later.';http_response_code(429);}
                   elseif(!OwnerAuth::verifyPassword($pass)){
                       OwnerAuth::failedAttempt($root.'/storage',(string)($_SERVER['REMOTE_ADDR']??''),$now);
                       $error='Sign-in unsuccessful.';http_response_code(401);
@@ -157,9 +174,11 @@ if($path==='/owner'){
                       $_SESSION['owner_logged_in']=true;$_SESSION['owner_until']=$now+1200;$notice='Authenticated owner session.';
                   }
               }catch(Throwable){$error='Owner login temporarily unavailable.';http_response_code(503);}
-          }elseif($action==='logout'&&OwnerAuth::active($_SESSION,$now)){
-              $_SESSION=[];session_regenerate_id(true);$_SESSION['csrf']=bin2hex(random_bytes(24));$notice='Signed out.';
-          }elseif(OwnerAuth::active($_SESSION,$now)){
+          }elseif($action==='logout'&&($ownerActive($_SESSION,$now)||isset($_SESSION['master_owner_token']))){
+              try{if($masterOwner!==null)$masterOwner->logout($_SESSION,$now);$notice='Signed out.';}
+              catch(Throwable){$error='Local sign-out completed; server revocation could not be confirmed.';http_response_code(503);}
+              finally{$_SESSION=[];session_regenerate_id(true);$_SESSION['csrf']=bin2hex(random_bytes(24));}
+          }elseif($ownerActive($_SESSION,$now)){
               $note=trim((string)($_POST['note']??''));
               if(strlen($note)>280)$error='Review reason exceeds 280 characters.';
               else{
@@ -187,10 +206,10 @@ if($path==='/owner'){
   echo '<section class="section section-tight"><div class="container reading surface">';
   if($error)echo '<p role="alert" class="notice error">'.h($error).'</p>';
   if($notice)echo '<p role="status" class="notice success">'.h($notice).'</p>';
-  if(!OwnerAuth::active($_SESSION,$now)){
+  if(!$ownerActive($_SESSION,$now)){
      echo '<form method="post" action="/owner"><input type="hidden" name="csrf" value="'.h($_SESSION['csrf']).'"><input type="hidden" name="action" value="login"><label>Owner password<input type="password" name="password" autocomplete="current-password" required maxlength="1024"></label><button class="button button-primary" type="submit">Sign in</button></form>';
   }else{
-     $_SESSION['owner_until']=$now+1200;
+     if($masterOwner===null)$_SESSION['owner_until']=$now+1200;
      $pending=[];$holds=[];
      try{$pending=array_values(array_filter(Reports::read($root.'/storage'),static fn($r)=>($r['state']??'')==='pending_review'));$holds=Reports::quarantine($root.'/storage');}
      catch(Throwable){echo '<p class="notice error">Moderation store unavailable; do not assume reports have disappeared.</p>';}
