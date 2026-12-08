@@ -4,6 +4,7 @@ require_once __DIR__.'/Jobs.php';
 require_once __DIR__.'/SourcePermissionGate.php';
 require_once __DIR__.'/Reports.php';
 require_once __DIR__.'/IngestionSchedule.php';
+require_once __DIR__.'/IngestionRejects.php';
 
 /** Provider-only canonical SQL runtime. No DDL, permission creation or source calls. */
 final class MasterJobStore
@@ -93,14 +94,22 @@ final class MasterJobStore
             return $snapshot;
         }catch(Throwable $e){$this->releaseSchedule($provider);throw $e;}
     }
+    /** Rejected records are held as private digest-only audit evidence, never fake job rows. */
+    private function auditRejects(string $provider,string $run,array $entries,string $at):void {
+        if(!$entries)return;
+        $q=$this->pdo->prepare("INSERT INTO operational_audit(event_code,actor_type,actor_ref,detail_json,occurred_at) VALUES ('provider_record_quarantine','cron',?,?,?)");
+        $q->execute([$provider,self::json(['sync_run_id'=>$run,'count'=>count($entries),'records'=>$entries]),$at]);
+    }
     /** Failed attempts cannot advance the last committed continuation or qualify as observation. */
-    public function recordFailure(string $provider,array $snapshot,int $now,int $retryAt):void {
+    public function recordFailure(string $provider,array $snapshot,int $now,int $retryAt,array $rejects=[]):void {
+        $rejects=IngestionRejects::validate($rejects);
         $this->assertLease($provider);$this->pdo->beginTransaction();
         try{
             $p=$this->policy($provider,$now,true);
             if(self::digest($p)!==$snapshot['policy_hash']||(string)($this->latestReceipt($p)['id']??'')!==$snapshot['receipt_id'])throw new RuntimeException('Scheduler receipt changed');
             $q=$this->pdo->prepare("INSERT INTO sync_runs(source_policy_id,started_at,completed_at,outcome,cursor_checkpoint,error_code,policy_generation) VALUES (?,?,?,'failed',?,'provider_run_failed',?)");
-            $q->execute([$p['id'],gmdate('Y-m-d H:i:s',$snapshot['started_at']),gmdate('Y-m-d H:i:s',$now),IngestionSchedule::failure($retryAt),$p['hold_generation']]);$this->pdo->commit();
+            $q->execute([$p['id'],gmdate('Y-m-d H:i:s',$snapshot['started_at']),gmdate('Y-m-d H:i:s',$now),IngestionSchedule::failure($retryAt),$p['hold_generation']]);
+            $this->auditRejects($provider,$this->pdo->lastInsertId(),$rejects,gmdate('Y-m-d H:i:s',$now));$this->pdo->commit();
         }catch(Throwable $e){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
     }
     private static function date(mixed $v,int $now,bool $future=false):?string {
@@ -141,7 +150,9 @@ final class MasterJobStore
             if(!$snapshot['schedule']['due'])throw new RuntimeException('Scheduler cooldown active');
             $checkpoint=IngestionSchedule::success($provider,$snapshot['schedule'],$summary['private_sample']??null,$snapshot['policy_hash'],(int)($summary['private_retry_at']??0));
         }
-        $key=self::digest([$provider,$snapshot['policy_hash'],$snapshot['rows_hash'],$started,$rows,$checkpoint]);
+        $rejects=IngestionRejects::validate($summary['private_rejects']??[]);
+        if(count($rejects)!==($summary['invalid']??0))throw new RuntimeException('Reject count mismatch');
+        $key=self::digest([$provider,$snapshot['policy_hash'],$snapshot['rows_hash'],$started,$rows,$checkpoint,$rejects]);
         $at=gmdate('Y-m-d H:i:s',$now);$holds=$this->holds();
         $this->pdo->beginTransaction();
         try{
@@ -178,7 +189,7 @@ final class MasterJobStore
             if(count($raw)+$inserted>self::LIMIT)throw new RuntimeException('Master source capacity exceeded');
             if(self::digest($this->policy($provider,time(),true))!==$snapshot['policy_hash'])throw new RuntimeException('Source approval changed before commit');
             $q=$this->pdo->prepare("INSERT INTO sync_runs(source_policy_id,started_at,completed_at,outcome,fetched_count,inserted_count,updated_count,run_key,policy_generation,cursor_checkpoint) VALUES (?,?,?,'partial',?,?,?,?,?,?)");$q->execute([$p['id'],gmdate('Y-m-d H:i:s',$started),$at,(int)($summary['raw_fetched']??0),$inserted,$updated,$key,$p['hold_generation'],$checkpoint]);
-            $run=$this->pdo->lastInsertId();$this->pdo->commit();return ['run_id'=>(int)$run,'inserted'=>$inserted,'updated'=>$updated,'replay'=>false];
+            $run=$this->pdo->lastInsertId();$this->auditRejects($provider,$run,$rejects,$at);$this->pdo->commit();return ['run_id'=>(int)$run,'inserted'=>$inserted,'updated'=>$updated,'replay'=>false];
         }catch(Throwable $e){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
     }
     public function catalogue(array $permitted,int $now):array {

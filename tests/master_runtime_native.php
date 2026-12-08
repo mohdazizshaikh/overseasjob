@@ -71,6 +71,27 @@ try{
     try{$moderation->submit($second['id'],'other','Seventh request',$client,$secret,$now);$failed=false;}catch(RuntimeException){$failed=true;}
     checkDb($failed&&(int)$masterPdo->query('SELECT COUNT(*) FROM job_reports')->fetchColumn()===6,'SQL rate bucket rejects seventh request and failed orphan did not consume quota');
     checkDb((int)$masterPdo->query('SELECT COUNT(*) FROM source_observations')->fetchColumn()===0,'Moderation does not create qualifying source observation');
+    // Digest-only quarantine is committed with the successful generation or not at all.
+    $rejects=new IngestionRejects();$rejects->add(['title'=>'SYNTHETIC_PRIVATE_PAYLOAD'],'invalid_normalized');
+    $rejectSummary=$summary+['invalid'=>1,'private_rejects'=>$rejects->entries()];
+    $snap=$store->snapshot('himalayas',$now);$beforeAudit=(int)$masterPdo->query("SELECT COUNT(*) FROM operational_audit WHERE event_code='provider_record_quarantine'")->fetchColumn();
+    $rc=$store->persist('himalayas',$snap,$snap['rows'],$rejectSummary,$now);
+    $audit=json_decode($masterPdo->query("SELECT detail_json FROM operational_audit WHERE event_code='provider_record_quarantine' ORDER BY id DESC LIMIT 1")->fetchColumn(),true,16,JSON_THROW_ON_ERROR);
+    checkDb((int)$audit['sync_run_id']===$rc['run_id']&&$audit['records']===$rejects->entries()&&!str_contains(json_encode($audit),'SYNTHETIC_PRIVATE_PAYLOAD'),'Malformed provider record digest linked to committed receipt without raw payload');
+    checkDb($store->persist('himalayas',$snap,$snap['rows'],$rejectSummary,$now)['replay']===true&&(int)$masterPdo->query("SELECT COUNT(*) FROM operational_audit WHERE event_code='provider_record_quarantine'")->fetchColumn()===$beforeAudit+1,'Quarantine receipt replay cannot duplicate evidence');
+    $snap=$store->snapshot('himalayas',$now);
+    try{$store->persist('himalayas',$snap,['bad'=>['id'=>'bad']],$rejectSummary,$now);$failed=false;}catch(RuntimeException){$failed=true;}
+    checkDb($failed&&(int)$masterPdo->query("SELECT COUNT(*) FROM operational_audit WHERE event_code='provider_record_quarantine'")->fetchColumn()===$beforeAudit+1,'Invalid generation cannot commit quarantine separately from receipt');
+    try{$store->persist('himalayas',$snap,$snap['rows'],$summary+['invalid'=>2,'private_rejects'=>$rejects->entries()],$now);$failed=false;}catch(RuntimeException){$failed=true;}
+    checkDb($failed,'Malformed-record counter must match private rejection evidence');
+    // Expired rate entries only; current buckets and the global queue lock are retained.
+    $expired=hash('sha256','expired-native-fixture');$current=hash('sha256','current-native-fixture');
+    $bucket=$masterPdo->prepare('INSERT INTO rate_limit_buckets(bucket_key,window_start,hits,expires_at) VALUES (?,?,1,?)');
+    $bucket->execute([$expired,'2001-01-01 00:00:00','2001-01-01 01:00:00']);
+    $bucket->execute([$current,$at,gmdate('Y-m-d H:i:s',$now+3600)]);
+    $moderation->submit($second['id'],'other','Synthetic cleanup trigger','192.0.2.2',$secret,$now);
+    $q=$masterPdo->prepare('SELECT COUNT(*) FROM rate_limit_buckets WHERE bucket_key=?');$q->execute([$expired]);$removed=(int)$q->fetchColumn()===0;$q->execute([$current]);$kept=(int)$q->fetchColumn()===1;
+    checkDb($removed&&$kept&&(int)$masterPdo->query('SELECT COUNT(*) FROM job_reports')->fetchColumn()===7,'Expired rate bucket cleanup preserves current buckets and reports');
     // Scheduler tests use a synthetic advancing clock and a second native DB connection.
     $tick=$now+86400;$scheduled=$store->scheduledSnapshot('himalayas',$tick);
     checkDb($scheduled['schedule']['due'],'Master scheduler is due after daily interval');
@@ -93,6 +114,11 @@ try{
     $otherStore->persist('himalayas',$retry,$retry['rows'],$summary,$tick+90000);$otherStore->releaseSchedule('himalayas');
     $reset=$store->scheduledSnapshot('himalayas',$tick+176400);
     checkDb($reset['schedule']['due']&&$reset['schedule']['cursor']===null,'Completed continuation returns to recent head');$store->releaseSchedule('himalayas');
+    $failedRun=$store->scheduledSnapshot('himalayas',$tick+176400);
+    $store->recordFailure('himalayas',$failedRun,$tick+176400,0,$rejects->entries());$store->releaseSchedule('himalayas');
+    $failureId=$masterPdo->query("SELECT id FROM sync_runs WHERE outcome='failed' ORDER BY id DESC LIMIT 1")->fetchColumn();
+    $failureAudit=json_decode($masterPdo->query("SELECT detail_json FROM operational_audit WHERE event_code='provider_record_quarantine' ORDER BY id DESC LIMIT 1")->fetchColumn(),true,16,JSON_THROW_ON_ERROR);
+    checkDb((string)$failureAudit['sync_run_id']===(string)$failureId&&$failureAudit['records']===$rejects->entries(),'Failed generation retains private quarantine linked to failure receipt');
     $masterPdo->exec('UPDATE source_policies SET hold_generation=hold_generation+1');
     checkDb($store->catalogue($permitted,$now)===[],'Old generation hidden after policy revision');
     unlink($approval);try{$store->catalogue($permitted,$now);$failed=false;}catch(RuntimeException){$failed=true;}

@@ -44,7 +44,10 @@ final class MasterModeration
             $this->bucket(hash_hmac('sha256','overseasjob:provider-report:client:v1:'.inet_pton($ip),$secret),$window,$expiry,6);
             if((int)$this->pdo->query("SELECT COUNT(*) FROM job_reports WHERE status IN ('new','triage')")->fetchColumn()>=200||(int)$this->pdo->query('SELECT COUNT(*) FROM job_reports')->fetchColumn()>=2000)throw new RuntimeException('Review queue capacity reached');
             $job=$this->job($route);
-            $q=$this->pdo->prepare("INSERT INTO job_reports(job_id,report_type,detail_sanitized,status,created_at) VALUES (?,?,?,'new',?)");$q->execute([$job['id'],$type,$text===''?null:$text,$at]);return 'sql-report-'.$this->pdo->lastInsertId();
+            $q=$this->pdo->prepare("INSERT INTO job_reports(job_id,report_type,detail_sanitized,status,created_at) VALUES (?,?,?,'new',?)");$q->execute([$job['id'],$type,$text===''?null:$text,$at]);$reportId=$this->pdo->lastInsertId();
+            // Only already-expired rate buckets; never delete jobs, complaints or audit history.
+            $q=$this->pdo->prepare('DELETE FROM rate_limit_buckets WHERE expires_at<=? ORDER BY expires_at,bucket_key,window_start LIMIT 200');$q->execute([$at]);
+            return 'sql-report-'.$reportId;
         });
     }
     public function pending():array {

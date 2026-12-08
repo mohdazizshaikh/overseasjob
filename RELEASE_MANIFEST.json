@@ -7,7 +7,7 @@
   "public_launch_ready": false,
   "local_regression": {
     "status": "TARGETED_LOCAL_TESTS_ONLY_BEFORE_CI",
-    "tests": "12 moderation checks and 24 existing operational/guide checks passed locally; changed PHP lint and shell syntax passed. Native moderation assertions and whole-tree CI pending."
+    "tests": "12 quarantine, 12 moderation and 24 operational/guide checks passed; changed PHP lint and shell syntax passed. Six new native assertions and full CI pending at commit creation."
   },
   "canonical_documentation": {
     "status": "EXACT_FOUNDER_V141_ZIP_IMPORTED__CI_VALIDATION_PENDING",
@@ -35,8 +35,8 @@
   "hostinger_staging_verified": false,
   "browser_e2e_verified": false,
   "real_job_feed_verified": false,
-  "developer_notes": "Recovered application v0.9.37 local candidate: v1.5 tools/workspace, held master migration, shared provider catalogue and native read-only shadow. Original 0.31.0 lineage, master native writes/reads and changed-code browser acceptance remain unresolved; no public SQL cutover. 2026-12-09: R01 MIME and R05–R07 bounded current Himalayas adapter/closure partial implementation. SQL runtime, native migration, real cron and launch acceptance remain blocked; see docs/PROVIDER_CONTRACT_DELTA_20261208.md. 2026-12-09: R03/R04 explicit master-provider SQL transaction and read runtime, synthetic native test, no live source or launch activation. 2026-12-09: R04/R06/R08 durable cursor and retry deadlines in sync_runs, bounded daily/12-hour cadence and DB-level overlapping-run guard. No source activation, actual cron or observation; retention and lineage still pending. R12/R15 provider report intake, owner moderation and durable SQL hold integration. Legacy holds preserved; legacy pending complaints require migration; provider-only scope, no source activation or production approval. Retention and owner identity migration remain pending.",
-  "file_count_excluding_manifest": 220,
+  "developer_notes": "Recovered application v0.9.37 local candidate: v1.5 tools/workspace, held master migration, shared provider catalogue and native read-only shadow. Original 0.31.0 lineage, master native writes/reads and changed-code browser acceptance remain unresolved; no public SQL cutover. 2026-12-09: R01 MIME and R05–R07 bounded current Himalayas adapter/closure partial implementation. SQL runtime, native migration, real cron and launch acceptance remain blocked; see docs/PROVIDER_CONTRACT_DELTA_20261208.md. 2026-12-09: R03/R04 explicit master-provider SQL transaction and read runtime, synthetic native test, no live source or launch activation. 2026-12-09: R04/R06/R08 durable cursor and retry deadlines in sync_runs, bounded daily/12-hour cadence and DB-level overlapping-run guard. No source activation, actual cron or observation; retention and lineage still pending. R12/R15 provider report intake, owner moderation and durable SQL hold integration. Legacy holds preserved; legacy pending complaints require migration; provider-only scope, no source activation or production approval. Retention and owner identity migration remain pending. R06/R15 digest-only rejected provider records linked to atomic successful/failed sync receipts, bounded invalid input, expired rate bucket cleanup. No raw rejected payload retention, no automatic deletion of reports/jobs/audits, no source activation or production approval. Full retention policy and legacy migration remain pending.",
+  "file_count_excluding_manifest": 222,
   "files": [
     {
       "path": ".env.example",
@@ -675,8 +675,8 @@
     },
     {
       "path": "scripts/sync_jobs.php",
-      "bytes": 8525,
-      "sha256": "43bfd1901d5ef3339c22962fe13870f73594b294f468c3c6e2f030b9bd6ab61c"
+      "bytes": 9239,
+      "sha256": "a62dcebfe35e8a17645a426504c90a0b83acc1b2cc5bf5c1a1bb0eef3040f29b"
     },
     {
       "path": "scripts/theme_collision_audit.php",
@@ -749,6 +749,11 @@
       "sha256": "0cabd585cc6823080d8835cbf071ecb486ede807a3f62934dbb85a1f460ee942"
     },
     {
+      "path": "src/IngestionRejects.php",
+      "bytes": 2003,
+      "sha256": "02a128950bed46465d80eb00d44b83bb9383cc795d48ccec49c1513dfae141f0"
+    },
+    {
       "path": "src/IngestionSchedule.php",
       "bytes": 4005,
       "sha256": "340e050c631b96e020a7533557e9f233fa9943d24c62afd24efe839c6bd999d6"
@@ -770,13 +775,13 @@
     },
     {
       "path": "src/MasterJobStore.php",
-      "bytes": 20531,
-      "sha256": "935209fe182beb33d1c444de4a3cd018feea2031e2597ed7fb6b838b74aa8e5f"
+      "bytes": 21519,
+      "sha256": "4f90aa815c601e3118f6ec41440300175e7acbd1af042f0fc27e3efda4f7933d"
     },
     {
       "path": "src/MasterModeration.php",
-      "bytes": 9634,
-      "sha256": "945475cd540c2741e0b09c24293738044823d6b6ee86a4a3b3f91e6661d7e885"
+      "bytes": 9928,
+      "sha256": "6ab39c3d28529ae3d510629b7647d7ee6ab7a355e3c848a4a992c19d7bb32818"
     },
     {
       "path": "src/OpsSnapshot.php",
@@ -994,6 +999,11 @@
       "sha256": "03ccb85cad54568e7a5a970a4a5dc87c08d668118b1fc803525e05452cbb8a6f"
     },
     {
+      "path": "tests/ingestion_reject_tests.php",
+      "bytes": 3062,
+      "sha256": "7a395d71c7099c26b33009410910054d18a3e6399a4e06aa8cbb1e6325d4b2a4"
+    },
+    {
       "path": "tests/ingestion_schedule_tests.php",
       "bytes": 4019,
       "sha256": "b85eda0868fc86db66c22565f324f686f7140a85192cd84a75019e2624ed93c8"
@@ -1050,8 +1060,8 @@
     },
     {
       "path": "tests/master_runtime_native.php",
-      "bytes": 13283,
-      "sha256": "10b4f858dca4b0ec2e0bfc21189ea15f2ca47e5c5c5b7024ff70e58e4298f179"
+      "bytes": 16932,
+      "sha256": "3db586c9dd083c7f2ce6e15cdda8838c18876c445d4c1b821f1dcfd1f03afb6c"
     },
     {
       "path": "tests/module_register_tests.php",
@@ -1115,8 +1125,8 @@
     },
     {
       "path": "tests/run.sh",
-      "bytes": 2988,
-      "sha256": "3cc8fe7f94b240866fb9b7d529045bc8036e4281223ff4b0a6de791aa54cb7f8"
+      "bytes": 3033,
+      "sha256": "02c15838ae74ec92ec1a1cea75d73633e0cc84a00f6ee428ad32965473c7f6dd"
     },
     {
       "path": "tests/shared_host_layout_tests.php",
