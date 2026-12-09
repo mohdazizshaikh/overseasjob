@@ -185,12 +185,12 @@ if($path==='/owner'){
                   try{
                       if($action==='decide'){
                          $decision=(string)($_POST['decision']??'');
-                         Reports::decide($root.'/storage',(string)($_POST['report_id']??''),$decision,$note);
+                         Reports::decide($root.'/storage',(string)($_POST['report_id']??''),$decision,$note,$masterOwner===null?null:$_SESSION);
                          $notice='Review action recorded with audit trail.';
                       }elseif($action==='reopen'){
-                         Reports::reopen($root.'/storage',(string)($_POST['job_id']??''),$note);
+                         Reports::reopen($root.'/storage',(string)($_POST['job_id']??''),$note,$masterOwner===null?null:$_SESSION);
                          $notice='Quarantine removed with audit trail.';
-                      }elseif($action==='employer_review' && EmployerReview::reviewEnabled()){
+                      }elseif($action==='employer_review' && $masterOwner===null && EmployerReview::reviewEnabled()){
                          if(!ctype_digit((string)($_POST['revision']??'')))throw new InvalidArgumentException('Revision required');
                          $review=EmployerReviewMysql::fromEnvironment();
                          $result=$review->review((string)($_POST['job_id']??''),(int)$_POST['revision'],
@@ -210,17 +210,18 @@ if($path==='/owner'){
      echo '<form method="post" action="/owner"><input type="hidden" name="csrf" value="'.h($_SESSION['csrf']).'"><input type="hidden" name="action" value="login"><label>Owner password<input type="password" name="password" autocomplete="current-password" required maxlength="1024"></label><button class="button button-primary" type="submit">Sign in</button></form>';
   }else{
      if($masterOwner===null)$_SESSION['owner_until']=$now+1200;
-     $pending=[];$holds=[];
+     $pending=[];$holds=[];$moderationAvailable=true;
      try{$pending=array_values(array_filter(Reports::read($root.'/storage'),static fn($r)=>($r['state']??'')==='pending_review'));$holds=Reports::quarantine($root.'/storage');}
-     catch(Throwable){echo '<p class="notice error">Moderation store unavailable; do not assume reports have disappeared.</p>';}
-     echo '<h2>Private operational snapshot</h2><p>Published-cache eligible listings: '.count($jobs).'. Pending reports: '.count($pending).'. Quarantined listings: '.count($holds).'.</p><p class="tiny">Real provider coverage, employer verification, SSL evidence, backup restore and legal approval still require separate checks. This is not a public job inventory or launch approval.</p>';
+     catch(Throwable){$pending=[];$holds=[];$moderationAvailable=false;echo '<p class="notice error">Moderation store unavailable; do not assume reports have disappeared.</p>';}
+     echo '<h2>Private operational snapshot</h2><p>Published-cache eligible listings: '.count($jobs).'. Pending reports: '.($moderationAvailable?count($pending):'unavailable').'. Quarantined listings: '.($moderationAvailable?count($holds):'unavailable').'.</p><p class="tiny">Real provider coverage, employer verification, SSL evidence, backup restore and legal approval still require separate checks. This is not a public job inventory or launch approval.</p>';
      echo '<h2>Pending job reports</h2>';
-     if(!$pending)echo '<p>No pending reports in the private queue.</p>';
+     if($moderationAvailable&&!$pending)echo '<p>No pending reports in the private queue.</p>';
      foreach(array_slice($pending,0,200) as $r){
          echo '<article class="owner-report"><p><strong>'.h($r['job_id']??'Unknown').'</strong> · '.h($r['reason']??'').'<br><small>'.h($r['at']??'').'</small></p><p>'.h($r['details']??'').'</p>';
          echo '<form method="post" action="/owner"><input type="hidden" name="csrf" value="'.h($_SESSION['csrf']).'"><input type="hidden" name="action" value="decide"><input type="hidden" name="report_id" value="'.h($r['id']??'').'"><label>Decision<select name="decision"><option value="quarantine">Quarantine listing</option><option value="dismiss">Dismiss report</option><option value="resolve">Resolve</option></select></label><label>Review reason<input name="note" maxlength="280" required></label><button type="submit" class="button button-secondary">Record decision</button></form></article>';
      }
-     if(EmployerReview::reviewEnabled()){
+     if($masterOwner!==null&&EmployerReview::reviewEnabled())echo '<p class="notice">Direct-employer review is unavailable in master mode until its authorization and database integration are complete.</p>';
+     if($masterOwner===null&&EmployerReview::reviewEnabled()){
          echo '<h2>Pending direct-employer job review</h2>';
          try{
              $directPending=EmployerReviewMysql::fromEnvironment()->pending(40);
@@ -242,7 +243,7 @@ if($path==='/owner'){
          }catch(Throwable){echo '<p class="notice error">Employer review store unavailable; publication remains blocked.</p>';}
      }
      echo '<h2>Held job listings</h2>';
-     if(!$holds)echo '<p>No listings currently held.</p>';
+     if($moderationAvailable&&!$holds)echo '<p>No listings currently held.</p>';
      foreach(array_slice($holds,0,200,true) as $jobId=>$hold){
          echo '<article class="owner-report"><strong>'.h($jobId).'</strong><p>'.h($hold['reason']??'').'</p><form method="post" action="/owner"><input type="hidden" name="csrf" value="'.h($_SESSION['csrf']).'"><input type="hidden" name="action" value="reopen"><input type="hidden" name="job_id" value="'.h($jobId).'"><label>Reason for reinstatement<input name="note" maxlength="280" required></label><button type="submit" class="button button-secondary">Reopen after review</button></form></article>';
      }

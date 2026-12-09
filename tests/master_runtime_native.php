@@ -143,14 +143,47 @@ try{
         checkDb($row['secret_hash']!==$session['master_owner_token']&&$row['secret_hash']===MasterOwnerAuth::tokenHash($session['master_owner_token'],$hash,str_repeat('s',40)),'SQL persists credential-bound digest rather than raw token');
         checkDb($auth->active($session,$clock+1199)&&!$auth->active($session,$clock+1200),'Fixed SQL expiry enforced at exact boundary');
         checkDb(!$auth->active(['master_owner_token'=>str_repeat('0',64)],$clock),'Forged session token denied');
+        // Web-equivalent owner mutations use the same SQL transaction as session authorization.
+        $moderation=$store->moderation();$actionNow=max($now,$clock);
+        $rid=$moderation->submit($id,'other','Synthetic authorized review','192.0.2.20',str_repeat('r',40),$actionNow);
+        $rejectWrite=static function(callable $f):bool{try{$f();return false;}catch(RuntimeException){return true;}};
+        checkDb($rejectWrite(fn()=>$auth->assertForWrite($session,$actionNow)),'Privileged write authorization requires an open transaction');
+        $before=(int)$masterPdo->query('SELECT COUNT(*) FROM operational_audit')->fetchColumn();
+        checkDb($rejectWrite(fn()=>$moderation->decide($rid,'quarantine','Forged session',$actionNow,['master_owner_token'=>str_repeat('0',64)]))&&$rejectWrite(fn()=>$moderation->decide($rid,'quarantine','Empty session',$actionNow,[])),'Invalid or empty owner session cannot mutate a report');
+        checkDb($rejectWrite(fn()=>$moderation->decide($rid,'quarantine','Expired session',$clock+1200,$session)),'Expired owner cannot mutate a report');
+        checkDb((int)$masterPdo->query('SELECT COUNT(*) FROM operational_audit')->fetchColumn()===$before,'Denied writes leave operational audit unchanged');
+        $moderation->decide($rid,'quarantine','Authorized synthetic quarantine',$actionNow,$session);
+        $q=$masterPdo->prepare('SELECT actor_ref FROM job_status_audit WHERE reason_code=? ORDER BY id DESC LIMIT 1');$q->execute(['report_quarantine']);$actor=$q->fetchColumn();$q->closeCursor();
+        checkDb($actor==='owner:'.$ownerId&&$masterPdo->query("SELECT actor_ref FROM operational_audit WHERE event_code='report_quarantine' ORDER BY id DESC LIMIT 1")->fetchColumn()==='owner:'.$ownerId,'Both native moderation audit trails identify the authenticated SQL owner');
+        checkDb($rejectWrite(fn()=>$moderation->reopen($id,'Expired release',$clock+1200,$session)),'Expired owner cannot release quarantine');
+        $moderation->reopen($id,'Authorized synthetic hold release',$actionNow,$session);
+        checkDb($masterPdo->query("SELECT actor_ref FROM operational_audit WHERE event_code='report_hold_released' ORDER BY id DESC LIMIT 1")->fetchColumn()==='owner:'.$ownerId,'Authorized hold release records actual SQL owner');
+        // Prove lock serialization using another connection, not two calls on one connection.
+        $lockPdo=new PDO('mysql:host=127.0.0.1;dbname=oj_master_ci;charset=utf8mb4',(string)getenv('PARTNER_DB_USER'),(string)getenv('PARTNER_DB_PASSWORD'),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+        $lockPdo->exec('SET SESSION innodb_lock_wait_timeout=1');$lockAuth=new MasterOwnerAuth($masterPdo);
+        $masterPdo->beginTransaction();try{
+            $lockedActor=$lockAuth->assertForWrite($session,$actionNow);
+            $blocked=false;try{$lockPdo->exec('UPDATE owner_accounts SET enabled=0 WHERE id='.(int)$ownerId);}catch(PDOException $e){$blocked=(int)($e->errorInfo[1]??0)===1205;}
+            checkDb($lockedActor==='owner:'.$ownerId&&$blocked,'Concurrent account disable waits for authorized write transaction');
+            $blocked=false;try{$q=$lockPdo->prepare('UPDATE owner_sessions SET revoked_at=? WHERE secret_hash=?');$q->execute([gmdate('Y-m-d H:i:s',$actionNow),$row['secret_hash']]);}catch(PDOException $e){$blocked=(int)($e->errorInfo[1]??0)===1205;}
+            checkDb($blocked,'Concurrent session revocation waits for authorized write transaction');
+        }finally{$masterPdo->rollBack();}
+        $rid2=$moderation->submit($id,'other','Synthetic pending review','192.0.2.21',str_repeat('r',40),$actionNow);
         $masterPdo->exec('UPDATE owner_accounts SET enabled=0 WHERE id='.(int)$ownerId);
         checkDb(!$auth->active($session,$clock),'Disabling SQL owner denies existing session');
+        checkDb($rejectWrite(fn()=>$moderation->decide($rid2,'dismiss','Disabled owner',$actionNow,$session)),'Disabled owner cannot execute pending report decision');
+
         $masterPdo->exec('UPDATE owner_accounts SET enabled=1 WHERE id='.(int)$ownerId);
         $auth->logout($session,$clock+1);
         checkDb(!$auth->active($session,$clock+1)&&(int)$masterPdo->query("SELECT COUNT(*) FROM operational_audit WHERE event_code='owner_session_logout'")->fetchColumn()===1,'Logout revokes session with native audit');
+        checkDb($rejectWrite(fn()=>$moderation->decide($rid2,'dismiss','Revoked session',$actionNow,$session)),'Revoked session cannot execute pending report decision');
+
         $next=$auth->login($secret,'192.0.2.3',$clock+2);$newSession=['master_owner_token'=>$next['token']??''];
         $q=$masterPdo->prepare('UPDATE owner_accounts SET password_hash=? WHERE id=?');$q->execute([password_hash('rotated synthetic password',PASSWORD_DEFAULT),$ownerId]);
         checkDb($next['status']==='ok'&&!$auth->active($newSession,$clock+2),'Password rotation invalidates existing credential-bound session');
+        checkDb($rejectWrite(fn()=>$moderation->decide($rid2,'dismiss','Rotated password',$actionNow,$newSession)),'Credential rotation blocks privileged write');
+        $q=$masterPdo->prepare('SELECT status FROM job_reports WHERE id=?');$q->execute([substr($rid2,11)]);checkDb($q->fetchColumn()==='new','Denied moderation leaves pending complaint intact');$q->closeCursor();
+
         putenv('OWNER_PANEL_ENABLED=0');checkDb(!$auth->active($newSession,$clock+2)&&$auth->login('rotated synthetic password','192.0.2.4',$clock+2)['status']==='denied','Global owner panel switch remains authoritative');
     }finally{foreach($oldOwnerEnv as $k=>$v){if($v===false)putenv($k);else putenv($k.'='.$v);}}
 

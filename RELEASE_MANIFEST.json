@@ -6,8 +6,8 @@
   "state": "NOT_DEPLOYED_NOT_PRODUCTION_READY",
   "public_launch_ready": false,
   "local_regression": {
-    "status": "TARGETED_LOCAL_TESTS_ONLY_BEFORE_CI",
-    "tests": "10 new owner contract checks and new class lint passed locally. Integrated controller and native owner checks await CI."
+    "status": "SOURCE_REVIEW_BEFORE_CI",
+    "tests": "Previous revision 1ee9c9e: 4 executed CI jobs passed. New transactional owner authorization and concurrent native tests added; exact new revision awaits CI. No local execution claimed."
   },
   "canonical_documentation": {
     "status": "EXACT_FOUNDER_V141_ZIP_IMPORTED__CI_VALIDATION_PENDING",
@@ -35,7 +35,7 @@
   "hostinger_staging_verified": false,
   "browser_e2e_verified": false,
   "real_job_feed_verified": false,
-  "developer_notes": "Recovered application v0.9.37 local candidate: v1.5 tools/workspace, held master migration, shared provider catalogue and native read-only shadow. Original 0.31.0 lineage, master native writes/reads and changed-code browser acceptance remain unresolved; no public SQL cutover. 2026-12-09: R01 MIME and R05–R07 bounded current Himalayas adapter/closure partial implementation. SQL runtime, native migration, real cron and launch acceptance remain blocked; see docs/PROVIDER_CONTRACT_DELTA_20261208.md. 2026-12-09: R03/R04 explicit master-provider SQL transaction and read runtime, synthetic native test, no live source or launch activation. 2026-12-09: R04/R06/R08 durable cursor and retry deadlines in sync_runs, bounded daily/12-hour cadence and DB-level overlapping-run guard. No source activation, actual cron or observation; retention and lineage still pending. R12/R15 provider report intake, owner moderation and durable SQL hold integration. Legacy holds preserved; legacy pending complaints require migration; provider-only scope, no source activation or production approval. Retention and owner identity migration remain pending. R06/R15 digest-only rejected provider records linked to atomic successful/failed sync receipts, bounded invalid input, expired rate bucket cleanup. No raw rejected payload retention, no automatic deletion of reports/jobs/audits, no source activation or production approval. Full retention policy and legacy migration remain pending. R03/R04/R12 offline initial legacy provider-cache, report and quarantine migration into empty dedicated master; fingerprint binding, transactional held import, historical idempotent receipt, preserved migration provenance, exact legacy report snapshot gate. No real migration executed, no automatic hold release, no source activation or production approval. Operator must isolate target from other writers; employer/partner/owner and historical audit migration remain pending. R03/R12 legacy complaint reconciliation verifies current SQL row identity, normalized text, chronology and permitted status transitions against retained snapshot and import receipt; blocks moderation facade on missing or mismatched evidence. No hold release, real migration or source activation. R12/R15 explicit SQL owner account/session authentication, hashed credential-bound token, native login rate caps, expiry and logout revocation. Legacy environment credential and session flag rejected in master mode. No account provisioning or activation; transactional authorization for in-flight moderation and full owner identity migration pending.",
+  "developer_notes": "Recovered application v0.9.37 local candidate: v1.5 tools/workspace, held master migration, shared provider catalogue and native read-only shadow. Original 0.31.0 lineage, master native writes/reads and changed-code browser acceptance remain unresolved; no public SQL cutover. 2026-12-09: R01 MIME and R05–R07 bounded current Himalayas adapter/closure partial implementation. SQL runtime, native migration, real cron and launch acceptance remain blocked; see docs/PROVIDER_CONTRACT_DELTA_20261208.md. 2026-12-09: R03/R04 explicit master-provider SQL transaction and read runtime, synthetic native test, no live source or launch activation. 2026-12-09: R04/R06/R08 durable cursor and retry deadlines in sync_runs, bounded daily/12-hour cadence and DB-level overlapping-run guard. No source activation, actual cron or observation; retention and lineage still pending. R12/R15 provider report intake, owner moderation and durable SQL hold integration. Legacy holds preserved; legacy pending complaints require migration; provider-only scope, no source activation or production approval. Retention and owner identity migration remain pending. R06/R15 digest-only rejected provider records linked to atomic successful/failed sync receipts, bounded invalid input, expired rate bucket cleanup. No raw rejected payload retention, no automatic deletion of reports/jobs/audits, no source activation or production approval. Full retention policy and legacy migration remain pending. R03/R04/R12 offline initial legacy provider-cache, report and quarantine migration into empty dedicated master; fingerprint binding, transactional held import, historical idempotent receipt, preserved migration provenance, exact legacy report snapshot gate. No real migration executed, no automatic hold release, no source activation or production approval. Operator must isolate target from other writers; employer/partner/owner and historical audit migration remain pending. R03/R12 legacy complaint reconciliation verifies current SQL row identity, normalized text, chronology and permitted status transitions against retained snapshot and import receipt; blocks moderation facade on missing or mismatched evidence. No hold release, real migration or source activation. R12/R15 explicit SQL owner account/session authentication, hashed credential-bound token, native login rate caps, expiry and logout revocation. Legacy environment credential and session flag rejected in master mode. No account provisioning or activation; transactional authorization for in-flight moderation and full owner identity migration pending. R12/R15 provider moderation locks owner account and session on the write transaction, revalidates before commit, records authenticated owner identity, distinguishes trusted CLI operator. Separate employer-pilot owner review blocked in master mode pending unified authorization; unavailable moderation queue no longer presented as empty. All release gates unchanged.",
   "file_count_excluding_manifest": 230,
   "files": [
     {
@@ -545,8 +545,8 @@
     },
     {
       "path": "public/index.php",
-      "bytes": 105699,
-      "sha256": "debdaecc818a5a2515eaf1f171a5d02b5430667f34f8da87b47368203c1aefe3"
+      "bytes": 106213,
+      "sha256": "6c2f33ee4b70d97b45ea76c2d6641ae0d4ff5b2cb0d713464c4ed09bc03e1c28"
     },
     {
       "path": "public/router.php",
@@ -795,13 +795,13 @@
     },
     {
       "path": "src/MasterModeration.php",
-      "bytes": 11130,
-      "sha256": "8e6a56fb92965b240e9e33ddf698c4e5150d79bcfa1bfeabd4ec6268fdf7727d"
+      "bytes": 11877,
+      "sha256": "5707f3035ee2765d6724eb6354959d101ac0cd202df94fd7497bc0affc3061c7"
     },
     {
       "path": "src/MasterOwnerAuth.php",
-      "bytes": 5986,
-      "sha256": "df2cfaed6333f648c2fb96d6a79d05c2e77d9646c794c1db060018061ee06fca"
+      "bytes": 7282,
+      "sha256": "8c95e3334521566acbf3b2a224af19a4ef867876c3455f34e6e3b7de19668480"
     },
     {
       "path": "src/OpsSnapshot.php",
@@ -845,8 +845,8 @@
     },
     {
       "path": "src/Reports.php",
-      "bytes": 8756,
-      "sha256": "687d452b9a58b133dfd72a2458416749a3ad8cab396dc52a1fa293144805dd75"
+      "bytes": 8836,
+      "sha256": "f06445a285044f2820a1f9bc071363b992afa523e87071e8c1d8a88b2aa9b131"
     },
     {
       "path": "src/RoleCoverage.php",
@@ -1100,8 +1100,8 @@
     },
     {
       "path": "tests/master_runtime_native.php",
-      "bytes": 20915,
-      "sha256": "651c4c3db5b3869c45a3414593ce77722a35d795bacea6954d0874a844f90863"
+      "bytes": 25273,
+      "sha256": "f74573e986e7ef07911f7a58428116c703cb549852a2a8508dbafa87c31dcd5c"
     },
     {
       "path": "tests/module_register_tests.php",

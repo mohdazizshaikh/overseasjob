@@ -84,9 +84,9 @@ final class Reports
         });return $reportId;
     }
     /** Explicitly trusted CLI workflow; source sync never removes quarantine state. */
-    public static function decide(string $storage,string $reportId,string $decision,string $note):void
+    public static function decide(string $storage,string $reportId,string $decision,string $note,?array $ownerSession=null):void
     {
-        if(($master=self::master($storage))!==null){self::requireLegacyReconciled($storage,$master);$master->decide($reportId,$decision,$note,time());return;}
+        if(($master=self::master($storage))!==null){self::requireLegacyReconciled($storage,$master);$master->decide($reportId,$decision,$note,time(),$ownerSession);return;}
         if(!in_array($decision,['quarantine','dismiss','resolve'],true))throw new InvalidArgumentException('Unsupported review decision');
         if(trim($note)===''||strlen($note)>280)throw new InvalidArgumentException('A brief review reason is required');
         self::locked($storage,function()use($storage,$reportId,$decision,$note){
@@ -106,9 +106,9 @@ final class Reports
             self::audit($storage,['action'=>$decision,'job_id'=>$found,'report_id'=>$reportId,'reason'=>substr($note,0,280)]);
         });
     }
-    public static function reopen(string $storage,string $jobId,string $note):void
+    public static function reopen(string $storage,string $jobId,string $note,?array $ownerSession=null):void
     {
-        if(($master=self::master($storage))!==null){self::requireLegacyReconciled($storage,$master);$master->reopen($jobId,$note,time());return;}
+        if(($master=self::master($storage))!==null){self::requireLegacyReconciled($storage,$master);$master->reopen($jobId,$note,time(),$ownerSession);return;}
         if(trim($note)===''||strlen($note)>280)throw new InvalidArgumentException('A reason is required');
         self::locked($storage,function()use($storage,$jobId,$note){
             $states=self::quarantine($storage);

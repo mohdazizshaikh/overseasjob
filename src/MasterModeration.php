@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/Jobs.php';
 require_once __DIR__.'/LegacyReportReceipt.php';
+require_once __DIR__.'/MasterOwnerAuth.php';
 /** Private provider-report workflow. No source activation, network, or automatic publication. */
 final class MasterModeration
 {
@@ -72,13 +73,19 @@ final class MasterModeration
         $q=$this->pdo->query("SELECT j.provider_job_id,p.slug,j.review_reason_code FROM jobs j JOIN source_policies p ON p.id=j.source_policy_id WHERE j.origin='provider' AND j.trust_hold=1 ORDER BY j.id LIMIT 20001");$rows=$q->fetchAll(PDO::FETCH_ASSOC);if(count($rows)>20000)throw new RuntimeException('Hold inventory capacity exceeded');$out=[];
         foreach($rows as $r)$out[self::route($r['slug'],$r['provider_job_id'])]=['reason'=>$r['review_reason_code']??'existing_trust_hold'];return $out;
     }
-    private function audit(array $job,string $target,string $code,string $note,string $at,?string $report=null):void {
-        $q=$this->pdo->prepare("INSERT INTO job_status_audit(job_id,from_status,to_status,actor_type,actor_ref,reason_code,occurred_at) VALUES (?,?,?,'admin','platform_owner',?,?)");$q->execute([$job['id'],$job['availability'].':'.$job['display_status'],$job['availability'].':'.$target,$code,$at]);
-        $q=$this->pdo->prepare("INSERT INTO operational_audit(event_code,actor_type,actor_ref,detail_json,occurred_at) VALUES (?,'owner','platform_owner',?,?)");$q->execute([$code,json_encode(['job_id'=>(string)$job['id'],'report_id'=>$report,'review_note_sha256'=>hash('sha256',$note)],JSON_THROW_ON_ERROR),$at]);
+    private function actor(?array $session,int $now):string {
+        if($session===null&&PHP_SAPI==='cli')return 'cli_operator';
+        if($session===null)throw new RuntimeException('SQL owner session required');
+        return (new MasterOwnerAuth($this->pdo))->assertForWrite($session,$now);
     }
-    public function decide(string $id,string $decision,string $note,int $now):void {
+    private function audit(array $job,string $target,string $code,string $note,string $at,string $actor,?string $report=null):void {
+        $q=$this->pdo->prepare("INSERT INTO job_status_audit(job_id,from_status,to_status,actor_type,actor_ref,reason_code,occurred_at) VALUES (?,?,?,'admin',?,?,?)");$q->execute([$job['id'],$job['availability'].':'.$job['display_status'],$job['availability'].':'.$target,$actor,$code,$at]);
+        $q=$this->pdo->prepare("INSERT INTO operational_audit(event_code,actor_type,actor_ref,detail_json,occurred_at) VALUES (?,'owner',?,?,?)");$q->execute([$code,$actor,json_encode(['job_id'=>(string)$job['id'],'report_id'=>$report,'review_note_sha256'=>hash('sha256',$note)],JSON_THROW_ON_ERROR),$at]);
+    }
+    public function decide(string $id,string $decision,string $note,int $now,?array $session=null):void {
         if(!preg_match('/^sql-report-([1-9][0-9]{0,19})$/D',$id,$m)||!in_array($decision,['quarantine','resolve','dismiss'],true)||($note=self::clean($note,280))==='')throw new InvalidArgumentException('Valid report and review reason required');$at=gmdate('Y-m-d H:i:s',$now);
-        $this->tx(function()use($m,$decision,$note,$at){
+        $this->tx(function()use($m,$decision,$note,$at,$session,$now){
+            $actor=$this->actor($session,$now);
             $q=$this->pdo->prepare("SELECT r.status,j.*,p.slug FROM job_reports r JOIN jobs j ON j.id=r.job_id JOIN source_policies p ON p.id=j.source_policy_id WHERE r.id=? AND j.origin='provider' FOR UPDATE");$q->execute([$m[1]]);$job=$q->fetch(PDO::FETCH_ASSOC);$q->closeCursor();if(!$job||!in_array($job['status'],['new','triage'],true))throw new RuntimeException('Pending provider report required');
             $target=$job['display_status'];
             if($decision==='quarantine'){
@@ -87,15 +94,18 @@ final class MasterModeration
                 $q=$this->pdo->prepare("UPDATE jobs SET review_reason_code=CASE WHEN trust_hold=0 THEN 'report_quarantine' ELSE review_reason_code END,trust_hold=1,display_status='held',revision=revision+1,updated_at=? WHERE id=?");$q->execute([$at,$job['id']]);
             }
             $q=$this->pdo->prepare('UPDATE job_reports SET status=?,resolved_at=? WHERE id=?');$q->execute([$decision==='dismiss'?'dismissed':'resolved',$at,$m[1]]);
-            $this->audit($job,$target,'report_'.$decision,$note,$at,$m[1]);
+            $this->audit($job,$target,'report_'.$decision,$note,$at,$actor,$m[1]);
+            if($this->actor($session,$now)!==$actor)throw new RuntimeException('Owner authorization changed');
         });
     }
-    public function reopen(string $route,string $note,int $now):void {
+    public function reopen(string $route,string $note,int $now,?array $session=null):void {
         if(($note=self::clean($note,280))==='')throw new InvalidArgumentException('Review reason required');$at=gmdate('Y-m-d H:i:s',$now);
-        $this->tx(function()use($route,$note,$at){
+        $this->tx(function()use($route,$note,$at,$session,$now){
+            $actor=$this->actor($session,$now);
             $job=$this->job($route);if((int)$job['trust_hold']!==1||$job['review_reason_code']!=='report_quarantine'||isset(Reports::legacyQuarantine($this->storage)[$route]))throw new RuntimeException('Independent or legacy hold requires separate reconciliation');
             $q=$this->pdo->prepare("SELECT COUNT(*) FROM job_reports WHERE job_id=? AND status IN ('new','triage')");$q->execute([$job['id']]);if((int)$q->fetchColumn()>0)throw new RuntimeException('Pending safety reports must be reviewed first');$q->closeCursor();
-            $target=(int)$job['renewal_hold']===1?'held':'hidden';$q=$this->pdo->prepare('UPDATE jobs SET trust_hold=0,display_status=?,review_reason_code=NULL,revision=revision+1,updated_at=? WHERE id=?');$q->execute([$target,$at,$job['id']]);$this->audit($job,$target,'report_hold_released',$note,$at);
+            $target=(int)$job['renewal_hold']===1?'held':'hidden';$q=$this->pdo->prepare('UPDATE jobs SET trust_hold=0,display_status=?,review_reason_code=NULL,revision=revision+1,updated_at=? WHERE id=?');$q->execute([$target,$at,$job['id']]);$this->audit($job,$target,'report_hold_released',$note,$at,$actor);
+            if($this->actor($session,$now)!==$actor)throw new RuntimeException('Owner authorization changed');
         });
     }
 }

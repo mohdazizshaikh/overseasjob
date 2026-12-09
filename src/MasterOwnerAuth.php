@@ -53,6 +53,19 @@ final class MasterOwnerAuth
         $at=gmdate('Y-m-d H:i:s',$now);$hash=self::tokenHash($token,$a['password_hash'],(string)getenv('OWNER_RATE_SECRET'));
         $q=$this->pdo->prepare('SELECT COUNT(*) FROM owner_sessions s JOIN owner_accounts a ON a.id=s.owner_id WHERE s.secret_hash=? AND s.owner_id=? AND s.issued_at<=? AND s.expires_at>? AND s.revoked_at IS NULL AND a.enabled=1 AND BINARY a.password_hash=BINARY ?');$q->execute([$hash,$a['id'],$at,$at,$a['password_hash']]);return (int)$q->fetchColumn()===1;
     }
+    /** Acquire account and session row locks on the SAME connection as the privileged write.
+     * A concurrent revoke/disable/credential rotation must serialize with that write. */
+    public function assertForWrite(array $session,int $now):string {
+        if(!$this->pdo->inTransaction()||!self::configured()||!is_string($token=$session['master_owner_token']??null)||!preg_match('/^[a-f0-9]{64}$/D',$token))throw new RuntimeException('Active SQL owner session required');
+        $a=$this->account(true);if(!self::usable($a))throw new RuntimeException('Active SQL owner account required');
+        $hash=self::tokenHash($token,$a['password_hash'],(string)getenv('OWNER_RATE_SECRET'));
+        $q=$this->pdo->prepare('SELECT issued_at,expires_at,revoked_at FROM owner_sessions WHERE secret_hash=? AND owner_id=? FOR UPDATE');
+        $q->execute([$hash,$a['id']]);$row=$q->fetch(PDO::FETCH_ASSOC);$q->closeCursor();
+        // In web requests use the clock AFTER waiting for locks, not the request start time.
+        $at=gmdate('Y-m-d H:i:s',PHP_SAPI==='cli'?$now:time());
+        if(!$row||$row['revoked_at']!==null||$row['issued_at']>$at||$row['expires_at']<=$at||!self::configured())throw new RuntimeException('Active SQL owner session required');
+        return 'owner:'.$a['id'];
+    }
     public function logout(array $session,int $now):void {
         if(!self::configured()||!is_string($token=$session['master_owner_token']??null)||!preg_match('/^[a-f0-9]{64}$/D',$token))return;
         $this->pdo->beginTransaction();try{
