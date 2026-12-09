@@ -40,8 +40,8 @@ try{ProviderHttp::request('https://himalayas.app/jobs/api/companies/sample/jobs/
  static function(string $url,int $bytes)use(&$legacyCalled):array{
      $legacyCalled=true;return ['status'=>410,'headers'=>[],'body'=>''];
  });}catch(InvalidArgumentException){$legacyDenied=true;}
-checkTransport('Undocumented Himalayas per-job 410 endpoint blocked before network',
-    $legacyDenied&&!$legacyCalled);
+checkTransport('Documented Himalayas per-job path allows a status response',
+    !$legacyDenied&&$legacyCalled);
 $listed=ProviderHttp::request('https://himalayas.app/jobs/api?limit=20&offset=40',1000,
  static fn(string $url,int $bytes):array=>['status'=>200,'headers'=>[],'body'=>'{"jobs":[]}']);
 checkTransport('Documented Himalayas browse pagination remains permitted',$listed['status']===200);
@@ -70,3 +70,5 @@ $recovered=ProviderHttp::fetchJson('https://jobicy.com/api/v2/remote-jobs?count=
 checkTransport('Bounded retry recovers from one transient network failure',
     $attempts===2&&$connectionWaits===[1]&&isset($recovered['jobs']));
 echo "\n$count provider HTTP isolation checks passed.\n";
+
+require __DIR__."/himalayas_current_contract_tests.php";

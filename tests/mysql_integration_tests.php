@@ -145,3 +145,4 @@ $pdo->exec("UPDATE oj_employer_orgs SET status='suspended' WHERE id='org_example
 checkDb($portal->current($member['id'])===null,'Suspended org loses recruiter browser access immediately');
 checkDb($review->published($now)===[],'Suspended org has no public listing');
 echo "\n$n MySQL 8 staging-contract integration assertions passed on disposable oj_test. NOT Hostinger production.\n";
+if(getenv('GITHUB_ACTIONS')==='true')require __DIR__.'/master_runtime_native.php';

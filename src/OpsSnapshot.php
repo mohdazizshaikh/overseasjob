@@ -33,11 +33,17 @@ final class OpsSnapshot
         }catch(Throwable){$warnings[]='Moderation store unavailable';}
         $backupDir=$storage.'/backups';
         $backupFiles=is_dir($backupDir)?(glob($backupDir.'/*.bak')?:[]):[];
-        if(!$backupFiles)$warnings[]='No local backup files found (not proof of host-level backups)';
+        if(!$backupFiles)$warnings[]='No legacy plaintext rehearsal backups found (not proof of host-level backups)';
         $latestBackup=null;
         foreach($backupFiles as $f){if(is_link($f))continue;$mtime=filemtime($f);if($mtime!==false&&($latestBackup===null||$mtime>$latestBackup))$latestBackup=$mtime;}
         if($latestBackup!==null && $latestBackup < $now-72*3600)
-            $warnings[]='Last local file backup is older than 72 hours';
+            $warnings[]='Last legacy file backup is older than 72 hours';
+        $encryptedDir=$storage.'/encrypted-backups';
+        $encryptedFiles=[];
+        if(is_dir($encryptedDir)&&!is_link($encryptedDir)){
+            foreach(glob($encryptedDir.'/snapshot-*.ojb')?:[] as $f)if(!is_link($f)&&is_file($f)&&preg_match('/^snapshot-[0-9]{12}\.ojb$/D',basename($f)))$encryptedFiles[]=$f;
+        }
+        if(!$encryptedFiles)$warnings[]='No encrypted private file restore points found';
         $coverage=SourceCoverage::summarize($storage.'/coverage.ndjson',$now);
         if(!$coverage['log_valid'])$warnings[]='Private source coverage audit log invalid; no days accepted';
         elseif($coverage['unverified_legacy_or_invalid_records']>0)
@@ -50,6 +56,7 @@ final class OpsSnapshot
             'unverified_coverage_rows'=>$coverage['unverified_legacy_or_invalid_records'],
             'live_provider_samples_independently_verified'=>false,
             'local_backup_files'=>count($backupFiles),'last_local_backup_at'=>$latestBackup?gmdate('c',$latestBackup):null,
+            'encrypted_file_restore_points_present'=>count($encryptedFiles),'encrypted_restore_verified_by_health_probe'=>false,
             'external_hosting_verified'=>false,'real_inbox_delivery_verified'=>false,'host_backup_restore_verified'=>false,
             'warnings'=>$warnings];
         return $result;

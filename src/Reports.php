@@ -4,16 +4,33 @@ declare(strict_types=1);
 final class Reports
 {
     private const REASONS=['scam','wrong_eligibility','broken_apply','expired','other'];
-    public static function read(string $storage):array
+    private static function master(string $storage):?MasterModeration {
+        if(getenv('OJ_JOB_STORE')!=='master')return null;
+        require_once __DIR__.'/MasterJobStore.php';return MasterJobStore::connect(dirname($storage))->moderation();
+    }
+    public static function read(string $storage):array {
+        $master=self::master($storage);if($master===null)return self::legacyRead($storage);
+        self::requireLegacyReconciled($storage,$master);
+        return $master->pending();
+    }
+    private static function requireLegacyReconciled(string $storage,MasterModeration $master):void {
+        $rows=self::legacyRead($storage,$hash);
+        if(!$master->legacyReportsReconciled($hash,$rows))throw new RuntimeException('Legacy report migration required or snapshot changed');
+    }
+    private static function legacyRead(string $storage,?string &$hash=null):array
     {
-        $file=$storage.'/reports.json';if(!is_file($file))return [];
-        $raw=file_get_contents($file);if($raw===false||strlen($raw)>300000)throw new RuntimeException('Report queue unavailable');
+        $file=$storage.'/reports.json';if(is_link($file))throw new RuntimeException('Unsafe report snapshot');if(!is_file($file))return [];
+        $raw=file_get_contents($file,false,null,0,300001);if($raw===false||strlen($raw)>300000)throw new RuntimeException('Report queue unavailable');
+        $hash=hash('sha256',$raw);
         $data=json_decode($raw,true);if(!is_array($data)||!array_is_list($data))throw new RuntimeException('Report queue corrupted');
         return $data;
     }
-    public static function quarantine(string $storage):array
+    public static function quarantine(string $storage):array {
+        $legacy=self::legacyQuarantine($storage);$master=self::master($storage);return $master===null?$legacy:$legacy+$master->holds();
+    }
+    public static function legacyQuarantine(string $storage):array
     {
-        $file=$storage.'/quarantine.json';if(!is_file($file))return [];
+        $file=$storage.'/quarantine.json';if(is_link($file)||(is_file($file)&&filesize($file)>1000000))throw new RuntimeException('Unsafe legacy quarantine');if(!is_file($file))return [];
         $data=json_decode((string)file_get_contents($file),true);
         if(!is_array($data) || ($data!==[] && array_is_list($data))) throw new RuntimeException('Quarantine state corrupt');
         return $data;
@@ -36,6 +53,7 @@ final class Reports
     }
     public static function submit(string $storage,string $id,string $reason,string $details,?string $ip=null,?string $secret=null):string
     {
+        if(($master=self::master($storage))!==null){self::requireLegacyReconciled($storage,$master);return $master->submit($id,$reason,$details,$ip,$secret,time());}
         if(!preg_match('/^(?:provider|direct):[A-Za-z0-9:._-]{2,160}$/',$id))throw new InvalidArgumentException('Provide a valid listing identifier');
         if(!in_array($reason,self::REASONS,true))throw new InvalidArgumentException('Select a valid reason');
         if(strlen($details)>2400)throw new InvalidArgumentException('Report details too long');
@@ -66,8 +84,9 @@ final class Reports
         });return $reportId;
     }
     /** Explicitly trusted CLI workflow; source sync never removes quarantine state. */
-    public static function decide(string $storage,string $reportId,string $decision,string $note):void
+    public static function decide(string $storage,string $reportId,string $decision,string $note,?array $ownerSession=null):void
     {
+        if(($master=self::master($storage))!==null){self::requireLegacyReconciled($storage,$master);$master->decide($reportId,$decision,$note,time(),$ownerSession);return;}
         if(!in_array($decision,['quarantine','dismiss','resolve'],true))throw new InvalidArgumentException('Unsupported review decision');
         if(trim($note)===''||strlen($note)>280)throw new InvalidArgumentException('A brief review reason is required');
         self::locked($storage,function()use($storage,$reportId,$decision,$note){
@@ -87,8 +106,9 @@ final class Reports
             self::audit($storage,['action'=>$decision,'job_id'=>$found,'report_id'=>$reportId,'reason'=>substr($note,0,280)]);
         });
     }
-    public static function reopen(string $storage,string $jobId,string $note):void
+    public static function reopen(string $storage,string $jobId,string $note,?array $ownerSession=null):void
     {
+        if(($master=self::master($storage))!==null){self::requireLegacyReconciled($storage,$master);$master->reopen($jobId,$note,time(),$ownerSession);return;}
         if(trim($note)===''||strlen($note)>280)throw new InvalidArgumentException('A reason is required');
         self::locked($storage,function()use($storage,$jobId,$note){
             $states=self::quarantine($storage);

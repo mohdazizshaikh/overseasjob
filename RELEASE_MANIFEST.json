@@ -6,8 +6,8 @@
   "state": "NOT_DEPLOYED_NOT_PRODUCTION_READY",
   "public_launch_ready": false,
   "local_regression": {
-    "status": "PENDING_PR_CI",
-    "tests": "Three authenticated Partner JobResponse distribution-consent true/false/missing tests and existing 18/10 owner traceability, MySQL, Apache, Chromium"
+    "status": "SOURCE_REVIEW_BEFORE_CI",
+    "tests": "Previous revision 1ee9c9e: 4 executed CI jobs passed. New transactional owner authorization and concurrent native tests added; exact new revision awaits CI. No local execution claimed."
   },
   "canonical_documentation": {
     "status": "EXACT_FOUNDER_V141_ZIP_IMPORTED__CI_VALIDATION_PENDING",
@@ -35,13 +35,13 @@
   "hostinger_staging_verified": false,
   "browser_e2e_verified": false,
   "real_job_feed_verified": false,
-  "developer_notes": "Only return explicitly persisted owner redistribution consent in authenticated API, false on absent/malformed. Does not implement granting new JobPatch rights or canonical actor/time audit. Hostinger, source legal rights, 14 genuine observation days and deployment NO-GO.",
-  "file_count_excluding_manifest": 187,
+  "developer_notes": "Recovered application v0.9.37 local candidate: v1.5 tools/workspace, held master migration, shared provider catalogue and native read-only shadow. Original 0.31.0 lineage, master native writes/reads and changed-code browser acceptance remain unresolved; no public SQL cutover. 2026-12-09: R01 MIME and R05–R07 bounded current Himalayas adapter/closure partial implementation. SQL runtime, native migration, real cron and launch acceptance remain blocked; see docs/PROVIDER_CONTRACT_DELTA_20261208.md. 2026-12-09: R03/R04 explicit master-provider SQL transaction and read runtime, synthetic native test, no live source or launch activation. 2026-12-09: R04/R06/R08 durable cursor and retry deadlines in sync_runs, bounded daily/12-hour cadence and DB-level overlapping-run guard. No source activation, actual cron or observation; retention and lineage still pending. R12/R15 provider report intake, owner moderation and durable SQL hold integration. Legacy holds preserved; legacy pending complaints require migration; provider-only scope, no source activation or production approval. Retention and owner identity migration remain pending. R06/R15 digest-only rejected provider records linked to atomic successful/failed sync receipts, bounded invalid input, expired rate bucket cleanup. No raw rejected payload retention, no automatic deletion of reports/jobs/audits, no source activation or production approval. Full retention policy and legacy migration remain pending. R03/R04/R12 offline initial legacy provider-cache, report and quarantine migration into empty dedicated master; fingerprint binding, transactional held import, historical idempotent receipt, preserved migration provenance, exact legacy report snapshot gate. No real migration executed, no automatic hold release, no source activation or production approval. Operator must isolate target from other writers; employer/partner/owner and historical audit migration remain pending. R03/R12 legacy complaint reconciliation verifies current SQL row identity, normalized text, chronology and permitted status transitions against retained snapshot and import receipt; blocks moderation facade on missing or mismatched evidence. No hold release, real migration or source activation. R12/R15 explicit SQL owner account/session authentication, hashed credential-bound token, native login rate caps, expiry and logout revocation. Legacy environment credential and session flag rejected in master mode. No account provisioning or activation; transactional authorization for in-flight moderation and full owner identity migration pending. R12/R15 provider moderation locks owner account and session on the write transaction, revalidates before commit, records authenticated owner identity, distinguishes trusted CLI operator. Separate employer-pilot owner review blocked in master mode pending unified authorization; unavailable moderation queue no longer presented as empty. All release gates unchanged.",
+  "file_count_excluding_manifest": 230,
   "files": [
     {
       "path": ".env.example",
-      "bytes": 2028,
-      "sha256": "581930b1e8cb214e76636f7dbf16fe504e2d9f3b83208c075848665c2ee565dd"
+      "bytes": 2429,
+      "sha256": "28a714e992bb792c22cdb16155eb5843fa56e26038765596316ca2272030d821"
     },
     {
       "path": ".github/workflows/ci.yml",
@@ -50,8 +50,8 @@
     },
     {
       "path": ".gitignore",
-      "bytes": 642,
-      "sha256": "758d25804e9f3ad865cc41da537b3e703d15b839f24309feed1965814d2eaa8f"
+      "bytes": 671,
+      "sha256": "d3f5b64f545afa5ac24c0d05311ca2478eb0b6d90e9bb4483f6a1650ef77bdf4"
     },
     {
       "path": "README.md",
@@ -67,6 +67,11 @@
       "path": "SOURCE_OF_TRUTH_REFERENCE/OverseasJob_v1.4.1_Corrected_Canonical_Pack.zip",
       "bytes": 310623,
       "sha256": "3802d1e3b9090feeaaa5eed3fa780f9858299eaa96f1be4980edb9569983ecb9"
+    },
+    {
+      "path": "SOURCE_OF_TRUTH_REFERENCE/OverseasJob_v1.5_Complete_AI_Agent_Project_Pack.zip",
+      "bytes": 343106,
+      "sha256": "645b0a55fe87362b289a4dc9197a56ff4945db6710450edd3599cff66d1efb85"
     },
     {
       "path": "START_HERE_FOUNDER.md",
@@ -85,8 +90,8 @@
     },
     {
       "path": "content/country_checklists.json",
-      "bytes": 3524,
-      "sha256": "928632d1ab07866d2f5d35276970c7a5b94afeda3bbd1ee30973247ce3e0faec"
+      "bytes": 4263,
+      "sha256": "9ae29651fc1aa2d3c6d8523b7e281ff1728e4f57e89949229e7d57d853e6a1ed"
     },
     {
       "path": "content/daily_missions.json",
@@ -134,9 +139,14 @@
       "sha256": "072e2f26c2b9ffecf8b876098edfa4291cab34ffd09fb180a53a65f8df709da5"
     },
     {
+      "path": "database/master/overseasjob_core_v15.sql",
+      "bytes": 21244,
+      "sha256": "4e3fb3f97b7b15534f6a7e24720605e2bd472bb2f0f3ee892d659ec226252a80"
+    },
+    {
       "path": "deploy/shared_host/DEPLOY_STAGING_README.md",
-      "bytes": 7284,
-      "sha256": "61fe22368b34a2ec508e360a2827adcfd7a4cd123ff8846504485f11d3d34ca4"
+      "bytes": 7613,
+      "sha256": "9d70e23d56d9ab1637f18cf5d46058bd483ed87015c29aaec993051c1e4c5321"
     },
     {
       "path": "deploy/shared_host/index.php.template",
@@ -214,6 +224,11 @@
       "sha256": "dad53a3b68c3c4a30b7e53d413d0d2a2269d940f07f74ca92a9617057f4e1b9b"
     },
     {
+      "path": "docs/LOCAL_ENCRYPTED_FILE_BACKUPS.md",
+      "bytes": 2351,
+      "sha256": "343754a691cba4c695d1b6c2899985d1cb1df1aa1b07e1365d4876c75e175a63"
+    },
+    {
       "path": "docs/LOCAL_TEST_OUTPUT_2026-11-23_v050.txt",
       "bytes": 9599,
       "sha256": "9e646c8d5c770e71a38ee446d1829c213ab92e741fc46b40170e369db71d3bc4"
@@ -289,6 +304,36 @@
       "sha256": "428a687a4796363190b4aa34cd5c80866e87c1dca2ccca146b4926563f1ff8a1"
     },
     {
+      "path": "docs/MASS_COMPLETION_V15_LOCAL_TOOL_INTEGRATION.md",
+      "bytes": 2341,
+      "sha256": "4abe8249cf740aa6998e2bb9738acaea5dba7eeb000983c1b5c200a22897b402"
+    },
+    {
+      "path": "docs/MASS_COMPLETION_WORKSPACE_V15_LOCAL.md",
+      "bytes": 2972,
+      "sha256": "cef56fad6dc0df06d0d4406065869dfccd264c5007128a7e64a8fdbe194ed78f"
+    },
+    {
+      "path": "docs/MASS_V15_CATALOGUE_INTEGRATION.md",
+      "bytes": 3372,
+      "sha256": "37992b58ff63f64a686a7cfd7078d61f48870802280fb6fce650b6a45d0572ed"
+    },
+    {
+      "path": "docs/MASS_V15_MASTER_DATABASE_REHEARSAL.md",
+      "bytes": 2741,
+      "sha256": "24bf9d1a46cccf645b51f67aa6a3fb5d026afc70f1a4f6a76b4376e26f156012"
+    },
+    {
+      "path": "docs/MASS_V15_REMAINING_TOOLS.md",
+      "bytes": 934,
+      "sha256": "9cccd0f02c62a5345348f69184d1dc04b5b2521b127f342390851c1af94bd117"
+    },
+    {
+      "path": "docs/MASTER_SQL_RUNTIME_DELTA_20261209.md",
+      "bytes": 2078,
+      "sha256": "ab35de32fde9ce58141f3f228f7da132279b67a8b6ce618589bf756eff908744"
+    },
+    {
       "path": "docs/OPENAPI_HIMALAYAS_CORRECTION_V094.md",
       "bytes": 5526,
       "sha256": "b0b182ef24f2f3641f8eccb08fec897384fd86f83c66da821f35145d068139c8"
@@ -307,6 +352,11 @@
       "path": "docs/PREDEPLOYMENT_REPORT_GUIDE.md",
       "bytes": 3488,
       "sha256": "bc62c7c60ef54de068f9a54cc12052f83b7778624fcf59acd1ae4b979be7c6dc"
+    },
+    {
+      "path": "docs/PROVIDER_CONTRACT_DELTA_20261208.md",
+      "bytes": 2694,
+      "sha256": "2d325949e38f6b99a1c8bf86d3c5ac9769006f087d87c97f7fe8fe7f5b890fe8"
     },
     {
       "path": "docs/PROVIDER_CURSOR_AND_DATE_CORRECTION_v091.md",
@@ -390,28 +440,33 @@
     },
     {
       "path": "public/.htaccess",
-      "bytes": 927,
-      "sha256": "b67e300d4c79d17a657a6382b6a06f5b7a771d02a22ba199d05e85016edae4f7"
+      "bytes": 1001,
+      "sha256": "d158e2d1f80e5ca371d9128e48d54f76ec62975944b3e9b5578a399ae0657903"
     },
     {
       "path": "public/assets/advanced_tools.mjs",
-      "bytes": 8731,
-      "sha256": "944ae75f71ae7cab8b1fc6615630902e8cfd103f24d5ac6b9eb014a43130a5a7"
+      "bytes": 11133,
+      "sha256": "f70da4cd0d8ba4d7389fd19bb4b3fd9966a016cf2b75b124f332047bb497b159"
     },
     {
       "path": "public/assets/advanced_tools_ui.mjs",
-      "bytes": 11986,
-      "sha256": "efb5290b34358f9bd6f9ffd01317a6d379362b958cded23bd54c6652434dd46e"
+      "bytes": 15247,
+      "sha256": "ef3cc8e23c16d81aeda5ab1ea667d9a0c5c51d636a0eaf626b2b41189dfa6cba"
     },
     {
       "path": "public/assets/app.js",
-      "bytes": 4811,
-      "sha256": "122c5d8c71d0002fb1c85f6869f28ffe9124279025898e2a0b8b04a9dbc45f8f"
+      "bytes": 6745,
+      "sha256": "f6d37484cfd5d472d323889f6a17e0ad025cef64ca15375f4922fe6b46971f22"
     },
     {
       "path": "public/assets/calculators.mjs",
-      "bytes": 6014,
-      "sha256": "ec724d2ed1e4653510e89a6e85470898f4ab6394163055217be32b4d83b5d13c"
+      "bytes": 8668,
+      "sha256": "4d52d3da5706e4f582ca97729e23678b446fc3c59af69fc1e968a4fe95a81a1a"
+    },
+    {
+      "path": "public/assets/career_backup.mjs",
+      "bytes": 3242,
+      "sha256": "1a3544cabc852419cdec362266937d73353d814fa153a52dc3dff3263d9a61eb"
     },
     {
       "path": "public/assets/daily.mjs",
@@ -422,6 +477,11 @@
       "path": "public/assets/daily_ui.mjs",
       "bytes": 3339,
       "sha256": "6de554124912c0e20635598886007a4f05ef6bf3a793521e0b1a309284709357"
+    },
+    {
+      "path": "public/assets/decimal.mjs",
+      "bytes": 2048,
+      "sha256": "4a9265a31867cdde7e852f32869869da046edcc6ba5155647c196dee565ff1c7"
     },
     {
       "path": "public/assets/overseasjob-logo.png",
@@ -440,53 +500,53 @@
     },
     {
       "path": "public/assets/radar.mjs",
-      "bytes": 4034,
-      "sha256": "788745d1542331b8579ae8695b78aab7d0ba595d19bf1f5031c513315a27492d"
+      "bytes": 5311,
+      "sha256": "85f918b2f6d3e227cbc039b736b3942824cf9fc4a4e9908ef695a5075d0d17f6"
     },
     {
       "path": "public/assets/radar_ui.mjs",
-      "bytes": 3698,
-      "sha256": "ba57f848c81690c9e9c13a2da751fd8d30dd29424acb8d2a3592f50c372225a0"
+      "bytes": 8233,
+      "sha256": "4b7858553c170cde6ef8a869d8b47ce87e22b86afce5ba59bde5685b4f971c1f"
     },
     {
       "path": "public/assets/relocation.mjs",
-      "bytes": 1993,
-      "sha256": "a5cf96c0d034d7b13b65d9ac8e07f9309ad5e517e608d763f0c9fbba2380680f"
+      "bytes": 2982,
+      "sha256": "a9a9ba68fc301652e35eb7cf4776518db2985a543ce088502eff67c2098c3523"
     },
     {
       "path": "public/assets/relocation_ui.mjs",
-      "bytes": 2228,
-      "sha256": "02c5638430683a74f68ad72e4e95e102fe73fe883ab6886c157976fa8cfc2335"
+      "bytes": 3402,
+      "sha256": "f2bfa10d6df591a7d8ec25ae62c097ab5a5cd584f37753f0d749e715fe73bb1f"
     },
     {
       "path": "public/assets/resume.mjs",
-      "bytes": 4975,
-      "sha256": "3bc8f7b1b09a385a859ba1dd03cc381d7efd257ab5c6960a470ab9ce27c43038"
+      "bytes": 5612,
+      "sha256": "3ae6325ba47fad20ebc226a78df7aecbee51201b2ac296095fb7180753d864d8"
     },
     {
       "path": "public/assets/resume_ui.mjs",
-      "bytes": 2001,
-      "sha256": "09915a7bc9a22fdf54e4ddabdd6bb5ddf79ac008693c6a71ba3b999959c0dd50"
+      "bytes": 2527,
+      "sha256": "9ebc619457eaac85e4202c70e40d75ce99a121c8a54fa523e15c0c5f2054c277"
     },
     {
       "path": "public/assets/style.css",
-      "bytes": 14035,
-      "sha256": "4a6c7b5f8ea5b84eb2067de8c7fafa2d6172b8db4dd7796afd4d87447e653450"
+      "bytes": 16892,
+      "sha256": "e1d8b3f770604c8653e311e70b16b38e9cf60289b0e7f82791b78f9e34f96c3e"
     },
     {
       "path": "public/assets/tracker.mjs",
-      "bytes": 7130,
-      "sha256": "65cd8aaf6b070c48e8b38b1b9e71627d1967b38402da79fcd92e5a5892d9be25"
+      "bytes": 8562,
+      "sha256": "be8b847066bd70ae3fdf931e40f02e05e8e3684253f5941bfa3123615b18314a"
     },
     {
       "path": "public/assets/tracker_ui.mjs",
-      "bytes": 5347,
-      "sha256": "6213feb21edc1053660b5aec48a3da7f3b072561c9706ce7a3566feed9f5267c"
+      "bytes": 6564,
+      "sha256": "793b22c4c2a3bc2bb4f7d452c0c4b36bcba58beabcc2b9f602e06d1d8c4f31a8"
     },
     {
       "path": "public/index.php",
-      "bytes": 95573,
-      "sha256": "96ae20a150e407ad9fad70cc3660ef004ef40277d5c7cc9a83140ea2031437eb"
+      "bytes": 106213,
+      "sha256": "6c2f33ee4b70d97b45ea76c2d6641ae0d4ff5b2cb0d713464c4ed09bc03e1c28"
     },
     {
       "path": "public/router.php",
@@ -505,8 +565,8 @@
     },
     {
       "path": "scripts/backup.php",
-      "bytes": 652,
-      "sha256": "58f2e20c8d1af2609224e4fc755706aaeac1bdc423b29cde4a1afdc8cd9d4e32"
+      "bytes": 1439,
+      "sha256": "cbb84d47725f1165272fc64a57c417f82cddb3745b6b58b43c556ebe20209ca0"
     },
     {
       "path": "scripts/build_hostinger_bundle.py",
@@ -559,6 +619,16 @@
       "sha256": "43c049f1f846c999cda25703a89f21d4e929f26777b25e293c6cb02d203a8624"
     },
     {
+      "path": "scripts/master_database.php",
+      "bytes": 2931,
+      "sha256": "131381d465bc01b8f299c85b634899b86c04aa8c75e22800996af552fcc0e9b2"
+    },
+    {
+      "path": "scripts/migrate_legacy.php",
+      "bytes": 927,
+      "sha256": "20ca3c9619648728fc839dd8d73ed2d78bebb1c3e65881e867ddf518364914b6"
+    },
+    {
       "path": "scripts/partner_preflight.php",
       "bytes": 1122,
       "sha256": "30d32d1e90ae19cc3083fe141d03c549858877a89e7d696e7d5c04094582da49"
@@ -590,8 +660,8 @@
     },
     {
       "path": "scripts/restore_drill.php",
-      "bytes": 655,
-      "sha256": "e0a7f9f79d6fb46e4515364523d2cd610226a936a54ead74f82825e23e1c9290"
+      "bytes": 1441,
+      "sha256": "2d2388b046ca1285f1f0799870f0e1353f9df80d94a022ab36e8432060564717"
     },
     {
       "path": "scripts/review_reports.php",
@@ -610,8 +680,8 @@
     },
     {
       "path": "scripts/sync_jobs.php",
-      "bytes": 8074,
-      "sha256": "50ee93557738b3450018a39e1629afcf8853056bd5965e8353459c712362fcb7"
+      "bytes": 9239,
+      "sha256": "a62dcebfe35e8a17645a426504c90a0b83acc1b2cc5bf5c1a1bb0eef3040f29b"
     },
     {
       "path": "scripts/theme_collision_audit.php",
@@ -639,6 +709,11 @@
       "sha256": "eaaa9758bf000c30381a29dfee24e607f2bc7e511f5e31916462ae7a657794e3"
     },
     {
+      "path": "src/Catalogue.php",
+      "bytes": 15885,
+      "sha256": "d7f55a7bdc335d0ad5243d163711d1cc9d874cb6e482e93afab8f1a9e96945e1"
+    },
+    {
       "path": "src/Countries.php",
       "bytes": 1522,
       "sha256": "7a6aefb5eb2d3dfd937b7f7431913cc8a77ecbf637d3eff27c3dc025c2edf8f1"
@@ -664,9 +739,29 @@
       "sha256": "c1f778f0600ad629e439ff5a6d6e305903a7213f2430eb212883b6a6f68ec55b"
     },
     {
+      "path": "src/EncryptedBackups.php",
+      "bytes": 9132,
+      "sha256": "dce05e60106c9b34c0606fe4464e648e1f8b2c4ecfe9a3e7eada801b98e6ebbf"
+    },
+    {
       "path": "src/Guides.php",
       "bytes": 1834,
       "sha256": "7529bc6482222f880bda897d4f9ff35510f9d0790010658cbf893b4fd126066b"
+    },
+    {
+      "path": "src/HimalayasFeed.php",
+      "bytes": 8692,
+      "sha256": "0cabd585cc6823080d8835cbf071ecb486ede807a3f62934dbb85a1f460ee942"
+    },
+    {
+      "path": "src/IngestionRejects.php",
+      "bytes": 2003,
+      "sha256": "02a128950bed46465d80eb00d44b83bb9383cc795d48ccec49c1513dfae141f0"
+    },
+    {
+      "path": "src/IngestionSchedule.php",
+      "bytes": 4005,
+      "sha256": "340e050c631b96e020a7533557e9f233fa9943d24c62afd24efe839c6bd999d6"
     },
     {
       "path": "src/Jobs.php",
@@ -675,18 +770,48 @@
     },
     {
       "path": "src/Launch.php",
-      "bytes": 7266,
-      "sha256": "3633b39b7b546739b29bacab82b48e78a63dda3aa8e5d161150f8668f093ebe3"
+      "bytes": 7451,
+      "sha256": "ed4b251fecf279f428bb1aaf84faf801fc4a93ea0921bafc8e257567ba5c0806"
+    },
+    {
+      "path": "src/LegacyReportReceipt.php",
+      "bytes": 2717,
+      "sha256": "baebec9493167e209cfc0f973b74c759b5846328012470d5dbb7414a29fd7456"
+    },
+    {
+      "path": "src/MasterDatabase.php",
+      "bytes": 10884,
+      "sha256": "d46f1d7ba8ff9c02976c7e75f0f79999e59a9471a9874397b8e3a7a20bf0a309"
+    },
+    {
+      "path": "src/MasterJobStore.php",
+      "bytes": 22466,
+      "sha256": "9d0f6b85e0394681b09f763c61592c13848460d6200df47e28fed9bcbb61fee3"
+    },
+    {
+      "path": "src/MasterLegacyImport.php",
+      "bytes": 10021,
+      "sha256": "7a5d996c568bea8ceb9f04dbeffbf4176952300764cc42371ac5c201cbb0a64b"
+    },
+    {
+      "path": "src/MasterModeration.php",
+      "bytes": 11877,
+      "sha256": "5707f3035ee2765d6724eb6354959d101ac0cd202df94fd7497bc0affc3061c7"
+    },
+    {
+      "path": "src/MasterOwnerAuth.php",
+      "bytes": 7282,
+      "sha256": "8c95e3334521566acbf3b2a224af19a4ef867876c3455f34e6e3b7de19668480"
     },
     {
       "path": "src/OpsSnapshot.php",
-      "bytes": 3632,
-      "sha256": "46da143e69703215544caf66943d6adcbca97caef972141a9f8f88c8ba0354fe"
+      "bytes": 4195,
+      "sha256": "f04ed33433f16fe3530b76be8b0e4041a85ba9046b4a5eb310f831be0a74fb6f"
     },
     {
       "path": "src/OwnerAuth.php",
-      "bytes": 4157,
-      "sha256": "0c6b45bfb3a7039b02b172176b81cc6a4b26cab7abc5fe816302a1692cdec69a"
+      "bytes": 4478,
+      "sha256": "a77e1d1e2147fc2e30ca6aef7dd258ba85bb790e162401113c1ea6e8fab98637"
     },
     {
       "path": "src/PartnerApi.php",
@@ -705,8 +830,8 @@
     },
     {
       "path": "src/ProviderHttp.php",
-      "bytes": 5623,
-      "sha256": "cdce1939b590801e45bc04235fa480709751d76216cf095c35f99f6fbfc2940d"
+      "bytes": 7223,
+      "sha256": "ab039cd21436a382c0d037f7a86e6c53ea879cd2f96ccac5a774195cc5e9053b"
     },
     {
       "path": "src/RecruiterMailer.php",
@@ -720,8 +845,8 @@
     },
     {
       "path": "src/Reports.php",
-      "bytes": 7009,
-      "sha256": "e4a841652674a06c66f799e4f14a7c5fedea19b5a42a4ef775640afe82fa0667"
+      "bytes": 8836,
+      "sha256": "f06445a285044f2820a1f9bc071363b992afa523e87071e8c1d8a88b2aa9b131"
     },
     {
       "path": "src/RoleCoverage.php",
@@ -809,6 +934,16 @@
       "sha256": "6c06607f3fb6a14059a9c4dc028b29c4c27ab1d4a91335b1147c010552b8be17"
     },
     {
+      "path": "tests/catalogue_http_tests.py",
+      "bytes": 7637,
+      "sha256": "1e9744f0c40b56a1557d19fae1660ec048a3ee08279b51955e59f3f329cd4113"
+    },
+    {
+      "path": "tests/catalogue_integration_tests.php",
+      "bytes": 8490,
+      "sha256": "04bafdbd71c65f81e25138d93a1909005b54bb3d52268fd63f264489a291b143"
+    },
+    {
       "path": "tests/daily_radar_privacy_tests.mjs",
       "bytes": 9174,
       "sha256": "f90472b54860c4b4a84a693ee49470d3c286966b91a87d9cd4bbaf9c6e158d1b"
@@ -824,6 +959,11 @@
       "sha256": "07fd5415c4673d3f8f7a51be6b89a48ce45d0d405b061d1db3750489743b8045"
     },
     {
+      "path": "tests/encrypted_backup_tests.php",
+      "bytes": 4232,
+      "sha256": "02c94ae3ff8efc758555954534f20325812adbb7bfbe1e8314c667cca4d64235"
+    },
+    {
       "path": "tests/fixtures/empty.json",
       "bytes": 12,
       "sha256": "427aaf47c450fe0224aabbe083080787c2f8494521756da2d017c7ad03c563f9"
@@ -837,6 +977,11 @@
       "path": "tests/fixtures/jobicy.json",
       "bytes": 608,
       "sha256": "7928b2c8102ca1c421968a8b7ddd4a7df0125a06bf9bcbee31003df714f584eb"
+    },
+    {
+      "path": "tests/himalayas_current_contract_tests.php",
+      "bytes": 7136,
+      "sha256": "840b0c69ce3eb437e2ad6b6d26364a174ecec0ba471eef6a053a5ecb0684575c"
     },
     {
       "path": "tests/hostinger_bundle_tests.py",
@@ -874,6 +1019,16 @@
       "sha256": "03ccb85cad54568e7a5a970a4a5dc87c08d668118b1fc803525e05452cbb8a6f"
     },
     {
+      "path": "tests/ingestion_reject_tests.php",
+      "bytes": 3062,
+      "sha256": "7a395d71c7099c26b33009410910054d18a3e6399a4e06aa8cbb1e6325d4b2a4"
+    },
+    {
+      "path": "tests/ingestion_schedule_tests.php",
+      "bytes": 4019,
+      "sha256": "b85eda0868fc86db66c22565f324f686f7140a85192cd84a75019e2624ed93c8"
+    },
+    {
       "path": "tests/js_tests.mjs",
       "bytes": 3310,
       "sha256": "47f453459546cffeaee1fef6efbd6eefb5fab8473466a83a4c7590e1b5788aa7"
@@ -884,9 +1039,69 @@
       "sha256": "b87a7122d803c2cfbd220a35e1b08d4346c7d5899fd415bfeb748730fc91134e"
     },
     {
+      "path": "tests/legacy_import_tests.php",
+      "bytes": 5910,
+      "sha256": "e73d6082716444fb8d55afe1164946871d97550f1d72dc0ff75df2368338a725"
+    },
+    {
+      "path": "tests/legacy_receipt_tests.php",
+      "bytes": 2951,
+      "sha256": "98030a22340b0fcff83a0c74998c516b445c077c925867244a2984949f097d02"
+    },
+    {
       "path": "tests/manifest_inventory_tests.py",
       "bytes": 3875,
       "sha256": "c34af7efc329a8227cea4d09e54bb8e1bc0eb2ee3fadf4d615f77f925eda1a8f"
+    },
+    {
+      "path": "tests/mass_v15_remaining_tools_tests.mjs",
+      "bytes": 2979,
+      "sha256": "22e1e88832122e1bb8f1a0f8b016bcacff91612b7a6635938d0441214fbfd9da"
+    },
+    {
+      "path": "tests/mass_v15_tool_golden.py",
+      "bytes": 852,
+      "sha256": "0387995422596b25db4cfc4cebab20119663c9cb37d7670aa4bf243e84280ddc"
+    },
+    {
+      "path": "tests/mass_v15_tools_tests.mjs",
+      "bytes": 5808,
+      "sha256": "9dd6c5d0b37eaa0403f37aa9ffe6bf0a5c839990eda5843732ea4c98dd0554e1"
+    },
+    {
+      "path": "tests/mass_v15_workspace_tests.mjs",
+      "bytes": 8175,
+      "sha256": "0ca3366b385c55ed70a439d2176c66a8032433e1d6799cadd163d322e216838c"
+    },
+    {
+      "path": "tests/master_database_tests.php",
+      "bytes": 3688,
+      "sha256": "96998aa1d78de1808ce7a09a31dd83f5f3171ef0ec79d2f59865c2f9cf37d31e"
+    },
+    {
+      "path": "tests/master_legacy_native.php",
+      "bytes": 11286,
+      "sha256": "396d7cce8ebc93ee2be8671a0c45687552cfe62d7e98186ef1cb0ba87d8d8da8"
+    },
+    {
+      "path": "tests/master_moderation_tests.php",
+      "bytes": 2928,
+      "sha256": "2fa3bad04c07875757b06813e6d11b0763524cd838c57ca4958cf38b7203cb65"
+    },
+    {
+      "path": "tests/master_owner_tests.php",
+      "bytes": 1803,
+      "sha256": "b0e8a408bb5b96d33f240e40367dc7ed468f95557eb333837df9082e97d1f42a"
+    },
+    {
+      "path": "tests/master_runtime_mapping_tests.php",
+      "bytes": 3724,
+      "sha256": "ff6b1d3d94bab6851bf2464b03a367d8d2cfe791a99ac4468bab1fe4c1fa4ec1"
+    },
+    {
+      "path": "tests/master_runtime_native.php",
+      "bytes": 25273,
+      "sha256": "f74573e986e7ef07911f7a58428116c703cb549852a2a8508dbafa87c31dcd5c"
     },
     {
       "path": "tests/module_register_tests.php",
@@ -895,8 +1110,8 @@
     },
     {
       "path": "tests/mysql_integration_tests.php",
-      "bytes": 12166,
-      "sha256": "06aef529f7ee56c36bf55a55853d33725b64c112ec354c0593659c9d0d0e8141"
+      "bytes": 12249,
+      "sha256": "bfcf13a286ccc5c5058083ec81aa069ef1f13de59fb86346ec8d41551da3b675"
     },
     {
       "path": "tests/new_tools_tests.mjs",
@@ -925,8 +1140,8 @@
     },
     {
       "path": "tests/php_tests.php",
-      "bytes": 21596,
-      "sha256": "06e17544ef3edd02c287ce2613e9e118c41d68b7d353f7e6b8fd3c2c61cc6634"
+      "bytes": 21620,
+      "sha256": "d5f07c63bbaa53baa4021f8502480f4c2d20c71c7a7b67fb3f549112880e2c6c"
     },
     {
       "path": "tests/predeployment_report_tests.php",
@@ -935,8 +1150,8 @@
     },
     {
       "path": "tests/provider_http_tests.php",
-      "bytes": 4567,
-      "sha256": "a0083ae5f04189869ec15ffa81f5f9531de7bb0ceb79dfdf1e67adb925b7ae2b"
+      "bytes": 4617,
+      "sha256": "34e8fd3752d685eec29ff0fd41ab11655fdfc30bb9a88b34334d10585a3580e1"
     },
     {
       "path": "tests/recruiter_recovery_tests.php",
@@ -950,8 +1165,8 @@
     },
     {
       "path": "tests/run.sh",
-      "bytes": 2467,
-      "sha256": "aba9624303f872e9b8164c4c3bb8cf660d5ed7379e09052686584f23827afe86"
+      "bytes": 3159,
+      "sha256": "dbe8ae57c25e5f2c32767d8260d7d8b260ea9182862f70d656fc6a39f5a53ee9"
     },
     {
       "path": "tests/shared_host_layout_tests.php",
@@ -965,8 +1180,8 @@
     },
     {
       "path": "tests/source_permission_gate_tests.php",
-      "bytes": 7961,
-      "sha256": "93f3622c2784ccbd13232a651f35eb72aa62dd8f6e69ed0e11d63ae15298e605"
+      "bytes": 7965,
+      "sha256": "351956008f36428a505efa72558f1afe4ac09baea5ce98e139a3ed6586483784"
     },
     {
       "path": "tests/tracker_tests.mjs",
@@ -982,5 +1197,6 @@
     "hostinger_staging_verified": false,
     "mobile_real_devices_verified": false,
     "notes": "Standalone real-browser job passed; entire run's legacy manifest failed before this manifest refresh."
-  }
+  },
+  "mass_completion_lineage_unreconciled": true
 }

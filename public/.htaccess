@@ -1,5 +1,8 @@
 Options -Indexes
 DirectoryIndex index.php
+<IfModule mod_mime.c>
+AddType application/javascript .mjs .js
+</IfModule>
 # Do not expose version control, data, backup or configuration artifacts.
 <FilesMatch "(^\.|\.(env|ini|log|bak|sql|json|md|yml|yaml|zip|tar|tgz|gz|7z|rar|sqlite|db|ndjson|csv|pem|key|p12|pfx|phar)$)">
 Require all denied

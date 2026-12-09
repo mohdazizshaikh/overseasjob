@@ -1,0 +1,60 @@
+<?php
+declare(strict_types=1);
+require dirname(__DIR__).'/src/Catalogue.php';
+require dirname(__DIR__).'/src/Launch.php';
+$n=0;
+function check(string $name,bool $ok):void {global $n;if(!$ok){fwrite(STDERR,"FAIL $name\n");exit(1);}echo "PASS $name\n";$n++;}
+$now=strtotime('2026-11-27T12:00:00Z');$stamp=gmdate('Y-m-d\TH:i:s\Z',$now-3600);
+$base=['id'=>'provider:jobicy:101','origin'=>'provider','provider'=>'jobicy','source_policy_id'=>'provider_jobicy_source_link_only','provider_job_id'=>'101','title'=>'IT Support Engineer','company_name'=>'Synthetic Company','source_url'=>'https://jobicy.com/jobs/101','apply_url'=>'https://jobicy.com/jobs/101','work_mode'=>'remote','work_country'=>null,'display_status'=>'visible','availability'=>'active','first_seen_at'=>$stamp,'last_seen_at'=>$stamp,'last_verified_at'=>$stamp,'valid_through'=>null,'location_eligibility'=>'allowed','time_zone_eligibility'=>'allowed','eligible_from_in'=>'allowed','eligibility_evidence'=>[['provider_field'=>'jobGeo','fact'=>'India','observed_at'=>$stamp]],'rights'=>['attribution_required'=>true,'allow_jobposting_schema'=>false,'allow_resyndication'=>false],'salary_min'=>'1200.00','salary_max'=>'1200.00','salary_currency'=>'USD','salary_period'=>'month','source_published_at'=>$stamp,'source_updated_at'=>$stamp,'description'=>'<b>Role</b>'];
+$permitted=['jobicy'=>true,'himalayas'=>true];$project=fn($j)=>Catalogue::project($j,$permitted,$now);
+$j=$project($base);check('Narrow projection and sanitized text',$j!==null&&$j['description']==='Role'&&!isset($j['source_metadata_json']));
+check('No rights means no projection',Catalogue::project($base,[],$now)===null);
+check('Jobicy cannot confirm timezone',$j['eligible_from_in']==='unknown'&&$j['time_zone_eligibility']==='unknown');
+check('Fixture row denied',$project(array_replace($base,['from_fixture'=>true]))===null);
+check('Migration-only row denied',$project(array_replace($base,['migration_only'=>true]))===null);
+foreach([['trust_hold',1],['renewal_hold',1],['display_status','held'],['availability','closed'],['availability','stale']] as [$key,$value])check('Held/closed state '.$key.' '.$value,$project(array_replace($base,[$key=>$value]))===null);
+check('Stale confirmation denied',$project(array_replace($base,['last_verified_at'=>gmdate('Y-m-d\TH:i:s\Z',$now-259201)]))===null);
+check('Expired listing denied',$project(array_replace($base,['valid_through'=>$stamp]))===null);
+check('Exact Jobicy destination enforced',$project(array_replace($base,['apply_url'=>'https://example.com/job']))===null);
+check('Invalid country for onsite denied',$project(array_replace($base,['work_mode'=>'onsite','work_country'=>'ZZ']))===null);
+check('Bad stable identity denied',$project(array_replace($base,['id'=>'provider:jobicy:102']))===null);
+check('Future chronology denied',$project(array_replace($base,['last_seen_at'=>'2026-11-28T12:00:00Z']))===null);
+check('Missing evidence remains unknown',$project(array_replace($base,['eligibility_evidence'=>[]]))['location_eligibility']==='unknown');
+check('Disclosed exact salary prefill',Catalogue::salaryPrefill($j,'salary')===['amount'=>'1200.00','currency'=>'USD','period'=>'monthly','basis'=>'unknown']);
+check('Range cannot prefill',Catalogue::salaryPrefill(array_replace($j,['salary_max'=>'1300.00']),'compare')===null);
+check('Hourly cannot prefill unsupported salary basis',Catalogue::salaryPrefill(array_replace($j,['salary_period'=>'hour']),'salary')===null);
+$other=array_replace($base,['provider'=>'himalayas','source_policy_id'=>'provider_himalayas_source_link_only','provider_job_id'=>'abc','id'=>'provider:himalayas:'.hash('sha256','abc'),'source_url'=>'https://himalayas.app/jobs','apply_url'=>'https://example.com/apply','source_published_at'=>$stamp,'source_updated_at'=>$stamp]);
+$h=$project($other);check('Himalayas uncertain dates not projected',$h!==null&&$h['source_published_at']===null&&$h['source_updated_at']===null&&$h['eligible_from_in']==='unknown');
+check('Unknown location cannot group',Catalogue::duplicateHints([$j,$h])===[]);
+$ja=array_replace($j,['work_country'=>'US']);$ha=array_replace($h,['work_country'=>'US']);
+check('Cross-source possible duplicate preserves two distinct identities',Catalogue::duplicateHints([$ja,$ha])===[$ja['id']=>[$ha['id']],$ha['id']=>[$ja['id']]]);
+$rows=[];for($i=0;$i<55;$i++)$rows[]=array_replace($ja,['id'=>'provider:jobicy:'.(1000+$i)]);
+$f=Catalogue::filters(['page'=>'2','country'=>'US','source'=>'jobicy','salary'=>'disclosed','q'=>'support']);$page=Catalogue::search($rows,[],$f);
+check('Real result pagination',count($page['rows'])===24&&$page['total']===55&&$page['pages']===3&&$page['rows'][0]['job']['id']==='provider:jobicy:1024');
+check('Last page bounded',count(Catalogue::search($rows,[],Catalogue::filters(['page'=>'999']))['rows'])===7);
+check('Invalid ISO2 not broadened',Catalogue::search($rows,[],Catalogue::filters(['country'=>'ZZ']))['total']===0);
+check('Unconfirmed not India eligible',Catalogue::search($rows,[],Catalogue::filters(['path'=>'remote_from_india']))['total']===0);
+check('Restricted/unknown remote remains separate',Catalogue::search($rows,[],Catalogue::filters(['path'=>'remote_other']))['total']===55);
+check('Source filter never swaps source identities',Catalogue::search($rows,[],Catalogue::filters(['source'=>'himalayas']))['total']===0);
+check('Array query inputs safely handled',Catalogue::filters(['q'=>['x'],'page'=>['1']])['q']==='');
+$tmp=sys_get_temp_dir().'/oj-catalogue-'.bin2hex(random_bytes(6));mkdir($tmp,0700);$file=$tmp.'/jobs.json';
+try{
+ $save=fn($jobs,$fixture)=>file_put_contents($file,json_encode(['jobs'=>$jobs,'providers'=>['jobicy'=>['from_fixture'=>$fixture]]],JSON_THROW_ON_ERROR));
+ $save([$base],false);check('Cache valid provider provenance',count(Catalogue::fromCache($file,$permitted,$now))===1);
+ $save([$base],true);check('Fixture cache rejected even if source permission exists',Catalogue::fromCache($file,$permitted,$now)===[]);
+ $save([$base,$base],false);check('Conflicting duplicate identity excluded',Catalogue::fromCache($file,$permitted,$now)===[]);
+ $save([$base],false);file_put_contents($tmp.'/quarantine.json',json_encode([$base['id']=>['held'=>true]]));check('Quarantine applied across all public consumers',Catalogue::fromCache($file,$permitted,$now)===[]);
+ file_put_contents($tmp.'/quarantine.json','not json');check('Corrupt quarantine fails closed',Catalogue::fromCache($file,$permitted,$now)===[]);
+}finally{unlink($file);unlink($tmp.'/quarantine.json');rmdir($tmp);}
+// This exercises the real PHP mapping only, not native SQL execution.
+$sqlstamp=str_replace(['T','Z'],[' ',''],$stamp);
+$row=array_replace($base,['policy_enabled'=>1,'emergency_hold'=>0,'requires_attribution'=>1,'allow_jobposting_schema'=>0,'allow_resyndication'=>0,'terms_evidence_ref'=>'private-evidence','policy_version'=>'reviewed','policy_url'=>'https://jobicy.com/jobs-rss-feed','terms_reviewed_at'=>$sqlstamp,'source_metadata_json'=>'{"fixture_only":false}','eligibility_evidence_json'=>json_encode($base['eligibility_evidence']),'india_eligibility_state'=>'allowed','timezone_eligibility_state'=>'unknown','description_sanitized'=>'Role','trust_hold'=>0,'renewal_hold'=>0]);
+foreach(['first_seen_at','last_seen_at','last_verified_at','source_published_at','source_updated_at'] as $key)$row[$key]=$sqlstamp;
+check('Master SQL row maps through same projection',Catalogue::projectMasterRow($row,$permitted,$now)!==null);
+check('Master missing provenance denied',Catalogue::projectMasterRow(array_replace($row,['source_metadata_json'=>'{}']),$permitted,$now)===null);
+check('Master held migration denied',Catalogue::projectMasterRow(array_replace($row,['source_metadata_json'=>'{"fixture_only":false,"migration_only":true}']),$permitted,$now)===null);
+check('Master policy emergency hold denied',Catalogue::projectMasterRow(array_replace($row,['emergency_hold'=>1]),$permitted,$now)===null);
+check('Master malformed nonnull expiry denied',Catalogue::projectMasterRow(array_replace($row,['valid_through'=>'2026-02-31 00:00:00']),$permitted,$now)===null);
+check('Master public switch absent in controller',!str_contains(file_get_contents(dirname(__DIR__).'/public/index.php'),'Catalogue::shadow'));
+$state=Launch::status(dirname(__DIR__),$now);check('Recovered lineage remains explicit release blocker',!$state['ready']&&str_contains(implode(' ',$state['blockers']),'lineage'));
+echo "$n catalogue/projection contract checks passed (synthetic, no real feed or native SQL).\n";
